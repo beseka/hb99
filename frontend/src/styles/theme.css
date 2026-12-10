@@ -1,0 +1,819 @@
+/* Soft white paper and muted ink shared by both views. */
+:root {
+  background: #f6f6f4;
+  --paper-surface: #f7f7f3df;
+  --paper-surface-strong: #f8f8f5ee;
+  --paper-tile: #f5f5f2bf;
+  --paper-edge: #d6d6d0;
+  --paper-line: #e2e2dc;
+  --olive-soft: #e8e9d7;
+  --olive-main: #d9e1bd;
+  --olive-ink: #73845c;
+}
+
+/* The artwork is one viewport-wide background shared by both views. */
+.app-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: #f6f6f4 url('../assets/goal-landscape-white.png') center center / cover no-repeat;
+}
+.app-shell::before,
+.app-shell::after,
+.landscape {
+  display: none;
+}
+.app-shell main {
+  height: calc(100dvh - 68px);
+  padding-bottom: 0;
+}
+
+/* Smaller, quieter global navigation. */
+.topbar {
+  height: 68px;
+  gap: 17px;
+}
+.brand {
+  gap: 8px;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+}
+.brand span {
+  font-size: 21px;
+  letter-spacing: -1px;
+}
+.header-divider {
+  height: 20px;
+  margin: 0 3px;
+}
+.main-nav {
+  gap: 17px;
+}
+.nav-link {
+  font-size: 13px;
+  padding: 8px 1px;
+}
+.nav-link.active::after {
+  margin-top: 5px;
+}
+.header-actions {
+  gap: 11px;
+}
+.chart-picker {
+  width: clamp(150px, 17vw, 235px);
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 11px;
+  background: var(--paper-surface);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 3px 10px #8d857314;
+}
+.chart-picker > svg:first-child {
+  color: #7c9062;
+  flex: none;
+}
+.chart-picker > svg:last-child {
+  color: #626e59;
+  pointer-events: none;
+  flex: none;
+}
+.chart-picker select {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  color: #394334;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.add-chart-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #cbd2bc;
+  border-radius: 10px;
+  color: #6c8250;
+  background: #edf0dfd9;
+  display: grid;
+  place-items: center;
+}
+.icon-button {
+  width: 27px;
+  height: 30px;
+}
+.avatar {
+  width: 31px;
+  height: 31px;
+  font-size: 9px;
+  border-width: 2px;
+}
+
+/* The landing content stays inside the artwork's clear center. */
+.landing {
+  height: 100%;
+  min-height: 0;
+  padding: 0 0 16px;
+  gap: clamp(24px, 4.7vw, 75px);
+}
+.landing-left {
+  padding: 0 0 30px;
+}
+.landing h1 {
+  font-size: clamp(43px, 4.35vw, 70px);
+  margin: 19px 0;
+  letter-spacing: -3.8px;
+}
+.lead {
+  font-size: 15px;
+  line-height: 1.65;
+  margin-bottom: 26px;
+}
+.hero-foot {
+  margin-top: 45px;
+}
+.landing-right {
+  padding: 7px 0 0;
+}
+.preview-card {
+  padding: 21px 26px 18px;
+  background: linear-gradient(145deg, #fbfbf8eb, #f0f1ece8);
+  border-color: var(--paper-edge);
+}
+.preview-card h2 {
+  font-size: 22px;
+}
+.preview-ring-row {
+  padding: 17px 0;
+  gap: 24px;
+}
+.progress-ring.large {
+  width: 138px;
+  height: 138px;
+}
+.preview-bars-head {
+  margin: 16px 0 10px;
+}
+.area-bars.compact {
+  gap: 7px;
+}
+.preview-link {
+  margin-top: 16px;
+  padding: 10px;
+}
+.preview-caption {
+  margin-top: 10px;
+}
+
+/* Plan heading is above both equally sized columns. */
+.plan-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 8px;
+  min-height: 0;
+}
+.plan-heading {
+  flex: 0 0 65px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 0 3px 9px;
+}
+.plan-heading h1 {
+  font-family: Manrope, sans-serif;
+  font-size: 24px;
+  line-height: 1.1;
+  letter-spacing: -0.9px;
+  margin: 4px 0 0;
+}
+.plan-heading p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #74786d;
+  max-width: 310px;
+  margin: 0;
+}
+.plan-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
+  gap: 18px;
+  align-items: stretch;
+}
+.board-shell,
+.analysis-card,
+.goal-sidebar {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border-radius: 20px;
+  backdrop-filter: blur(8px);
+}
+.board-shell {
+  padding: 10px;
+  background: #f7f7f3b8;
+  border-color: var(--paper-edge);
+  box-shadow: 0 10px 35px #71756b10;
+}
+.goal-grid {
+  width: 100%;
+  height: 100%;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.goal-area {
+  height: 100%;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.goal-cell {
+  aspect-ratio: auto;
+  min-height: 0;
+  margin: 0;
+  border-radius: 10px;
+  border: 1px solid #d9ccbacf;
+  background: var(--paper-tile);
+  color: #353a31;
+  box-shadow: inset 0 1px #fff9ee91;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.goal-cell:hover {
+  transform: translateY(-1px);
+  background: #f0eee1ee;
+  border-color: #bbc7a9;
+  box-shadow: 0 3px 9px #7c8d6920;
+}
+.goal-cell.center-cell {
+  background: #eae9dcdb;
+  border-color: #d2d4bd;
+}
+.goal-area.is-main .goal-cell {
+  background: #e9ebd9d9;
+  border-color: #d0d7ba;
+}
+.goal-area.is-main .center-cell,
+.goal-cell.main-cell {
+  background: var(--olive-main);
+  border-color: #c2cda4;
+}
+.goal-cell.is-done,
+.goal-area.is-main .goal-cell.is-done {
+  background: #dce6c7e8;
+  border-color: #b6c59e;
+}
+.cell-label {
+  font-size: clamp(8px, 0.88vw, 13px);
+  font-weight: 600;
+}
+.center-cell .cell-label {
+  font-size: clamp(10px, 1vw, 14px);
+}
+.main-cell .cell-label {
+  font-size: clamp(11px, 1.05vw, 15px);
+  font-weight: 800;
+}
+.cell-plus {
+  opacity: 0.34;
+}
+.cell-progress {
+  height: 3px;
+  background: #8fa771;
+}
+.board-note {
+  flex: 0 0 27px;
+  align-items: center;
+  margin: 0 5px;
+  font-size: 10px;
+  color: #777f70;
+}
+
+.analysis-card {
+  padding: 19px 22px;
+  background: var(--paper-surface);
+  border-color: var(--paper-edge);
+  overflow: auto;
+  box-shadow: 0 10px 35px #786d5810;
+}
+.analysis-heading h2 {
+  font-size: 20px;
+  margin-bottom: 13px;
+}
+.analysis-overview {
+  padding: 17px 0 18px;
+}
+.analysis-overview .progress-ring {
+  width: 124px;
+  height: 124px;
+}
+.analysis-overview .progress-ring::before {
+  inset: 10px;
+}
+.analysis-overview .ring-center strong {
+  font-size: 29px;
+}
+.overview-copy h3 {
+  font-size: 16px;
+}
+.overview-copy p {
+  font-size: 12px;
+}
+.analysis-bars-head {
+  margin: 19px 0 15px;
+}
+.analysis-bars-head h3 {
+  font-size: 16px;
+}
+.analysis-card .area-bars {
+  display: flex;
+  gap: clamp(8px, 1.35vh, 15px);
+}
+.analysis-card .area-bar {
+  grid-template-columns: 82px minmax(55px, 1fr) 35px;
+  font-size: 12px;
+}
+.analysis-card .bar-track {
+  height: 7px;
+}
+
+/* The details panel replaces the analysis column, never covers the board. */
+.goal-sidebar {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: auto;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper-surface-strong);
+  box-shadow: 0 10px 35px #786d5810;
+  animation: none;
+  overflow: hidden;
+}
+.sidebar-backdrop {
+  display: none;
+}
+.sidebar-top {
+  padding: 19px 20px 15px;
+}
+.sidebar-top h2 {
+  font-size: 20px;
+}
+.sidebar-scroll {
+  padding: 19px 20px 23px;
+}
+.target-label {
+  margin-top: 17px;
+}
+.goal-progress-block {
+  margin-top: 18px;
+  padding: 15px;
+}
+.calendar {
+  margin-top: 21px;
+}
+.calendar-head {
+  margin-bottom: 11px;
+}
+.calendar-day {
+  height: clamp(27px, 3.6vh, 39px);
+}
+.selected-day-card {
+  margin-top: 19px;
+  padding: 13px;
+}
+.sidebar-section-title {
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+  margin: 24px 0 9px;
+}
+.linked-goal {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--paper-line);
+  background: transparent;
+  color: #414b3c;
+  padding: 8px 2px;
+  font-size: 12px;
+}
+.linked-goal span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linked-goal strong {
+  color: #789061;
+}
+.linked-goal:hover {
+  background: #eae9d9;
+}
+
+.modal-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: #29302358;
+  backdrop-filter: blur(3px);
+}
+.chart-modal {
+  position: fixed;
+  z-index: 20;
+  width: min(410px, calc(100vw - 32px));
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--paper-edge);
+  border-radius: 20px;
+  background: #f8f8f5;
+  box-shadow: 0 25px 70px #292f2440;
+  padding: 23px;
+}
+.modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  margin-bottom: 24px;
+}
+.modal-heading h2 {
+  font-family: Manrope, sans-serif;
+  font-size: 22px;
+  margin: 5px 0 0;
+}
+.modal-submit {
+  margin-top: 25px;
+  width: 100%;
+  justify-content: center;
+}
+
+/* Match the smaller controls and chart surfaces to the paper background. */
+.progress-ring {
+  background: conic-gradient(#4f5d53 var(--progress), #e4e5df var(--progress));
+}
+.progress-ring::before {
+  background: #f5f5f2;
+}
+.preview-separator,
+.analysis-divider {
+  background: var(--paper-line);
+}
+.analysis-overview {
+  border-color: var(--paper-line);
+}
+.overview-copy {
+  border-color: var(--paper-line);
+}
+.bar-track {
+  background: #e5e6e0;
+}
+.preview-link {
+  background: #e9ebdbe8;
+  border-color: #cbd3b8;
+  color: #607549;
+}
+.preview-link:hover {
+  background: #dde5ce;
+}
+.text-field,
+.target-field {
+  background: #fbfbf8;
+  border-color: #d6c9b8;
+}
+.text-field::placeholder {
+  color: #988f80;
+}
+.goal-progress-block {
+  background: #e9ebdb;
+  border-color: #d6dec7;
+}
+.sidebar-progress-track {
+  background: #d5dcc8;
+}
+.calendar-nav,
+.selected-day-card {
+  background: #f8f8f5;
+  border-color: var(--paper-edge);
+}
+.calendar-day:hover {
+  background: #ececda;
+}
+.calendar-day.selected {
+  background: #e0e7cf;
+}
+.close-button {
+  background: #eeefeb;
+  border-color: var(--paper-edge);
+}
+.done-button.is-done {
+  background: #e6ecd7;
+}
+.notification-dot {
+  border-color: #f6f6f4;
+}
+.avatar {
+  border-color: #e3e4df;
+}
+
+/* Muted area tones sit on the paper; the center has a little more depth. */
+.goal-cell.habit-cell,
+.goal-area.is-main .goal-cell.habit-cell {
+  background: var(--tile-tint);
+  background: color-mix(in srgb, var(--tile-tint) 66%, #f5f5f2);
+  border-color: var(--tile-edge);
+}
+.goal-cell.habit-cell:hover {
+  background: color-mix(in srgb, var(--tile-tint) 82%, #f5f5f2);
+  border-color: color-mix(in srgb, var(--tile-accent) 38%, #f5f5f2);
+}
+.goal-cell.center-cell,
+.goal-area.is-main .goal-cell.center-cell {
+  background: color-mix(in srgb, var(--tile-accent) 17%, #f5f5f2);
+  border-color: color-mix(in srgb, var(--tile-accent) 36%, #f5f5f2);
+  color: #303a31;
+  box-shadow: inset 0 1px #fffaf28a;
+}
+.goal-area.is-main .goal-cell.main-cell {
+  background: color-mix(in srgb, var(--tile-accent) 25%, #f5f5f2);
+  border-color: color-mix(in srgb, var(--tile-accent) 45%, #f5f5f2);
+  color: #26342c;
+  box-shadow: inset 0 1px #fffaf28a;
+}
+.goal-cell.center-cell:hover,
+.goal-area.is-main .goal-cell.center-cell:hover,
+.goal-area.is-main .goal-cell.main-cell:hover {
+  background: color-mix(in srgb, var(--tile-accent) 25%, #f5f5f2);
+}
+.goal-cell.habit-cell.is-done,
+.goal-area.is-main .goal-cell.habit-cell.is-done {
+  background: color-mix(in srgb, var(--tile-accent) 13%, #f5f5f2);
+  border-color: color-mix(in srgb, var(--tile-accent) 42%, #f5f5f2);
+}
+.goal-cell .cell-plus {
+  color: var(--tile-accent);
+  opacity: 0.52;
+}
+.goal-cell .cell-progress {
+  background: var(--tile-accent);
+}
+.goal-cell.center-cell .cell-progress,
+.goal-cell.main-cell .cell-progress {
+  background: var(--tile-accent);
+  opacity: 0.78;
+}
+.goal-cell:focus-visible {
+  outline-color: var(--tile-accent);
+  outline-offset: 2px;
+}
+.cell-metric {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 15px;
+  color: var(--tile-accent);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+.center-cell .cell-metric,
+.main-cell .cell-metric {
+  color: var(--tile-accent);
+  opacity: 0.9;
+}
+.area-bar > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.area-bar > span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--row-accent);
+}
+.area-bar .bar-fill {
+  background: var(--row-accent);
+}
+.goal-sidebar .sidebar-progress-track span {
+  background: var(--selected-accent, #455247);
+}
+.goal-sidebar .goal-progress-block span:first-child,
+.goal-sidebar .goal-progress-block strong {
+  color: var(--selected-accent, #455247);
+}
+.goal-sidebar .linked-goal strong {
+  color: var(--selected-accent, #455247);
+}
+.goal-sidebar .goal-progress-block {
+  background: color-mix(in srgb, var(--selected-accent, #455247) 10%, #f5f5f2);
+  border-color: color-mix(in srgb, var(--selected-accent, #455247) 25%, #f5f5f2);
+}
+.goal-sidebar .calendar-day.done,
+.goal-sidebar .selected-day-card > div span {
+  color: var(--selected-accent, #455247);
+}
+.goal-sidebar .calendar-day.selected {
+  border-color: var(--selected-accent, #455247);
+  background: color-mix(in srgb, var(--selected-accent, #455247) 14%, #f5f5f2);
+}
+.goal-sidebar .day-done-dot {
+  background: var(--selected-accent, #455247);
+}
+.goal-sidebar .done-button {
+  background: var(--selected-accent, #455247);
+  border-color: var(--selected-accent, #455247);
+}
+.goal-sidebar .done-button.is-done {
+  background: color-mix(in srgb, var(--selected-accent, #455247) 14%, #f5f5f2);
+  color: var(--selected-accent, #455247);
+}
+
+@media (max-width: 1100px) {
+  .plan-layout {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 12px;
+  }
+  .board-shell {
+    padding: 7px;
+  }
+  .goal-grid {
+    gap: 5px;
+  }
+  .goal-area {
+    gap: 2px;
+  }
+  .analysis-card {
+    padding: 17px;
+  }
+  .analysis-overview .progress-ring {
+    width: 108px;
+    height: 108px;
+  }
+  .analysis-overview .ring-center strong {
+    font-size: 25px;
+  }
+}
+@media (max-width: 850px) {
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: auto;
+    background-attachment: fixed;
+  }
+  .app-shell main {
+    height: auto;
+    min-height: calc(100dvh - 64px);
+    padding-bottom: 30px;
+  }
+  .topbar {
+    height: 64px;
+  }
+  .landing {
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+  .landing-left {
+    padding: 38px 0 15px;
+  }
+  .landing-right {
+    max-width: 650px;
+    width: 100%;
+    margin: auto;
+  }
+  .plan-page {
+    height: auto;
+    min-height: calc(100dvh - 94px);
+  }
+  .plan-heading {
+    flex: none;
+    padding: 15px 2px;
+  }
+  .plan-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .board-shell {
+    height: min(83vw, 710px);
+    min-height: 390px;
+  }
+  .analysis-card,
+  .goal-sidebar {
+    height: auto;
+    max-height: 740px;
+  }
+  .goal-sidebar {
+    min-height: 570px;
+  }
+  .analysis-card .area-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px 24px;
+  }
+}
+@media (max-width: 620px) {
+  .topbar,
+  .app-shell main {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .topbar {
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 29px;
+    height: 29px;
+  }
+  .brand span {
+    font-size: 17px;
+  }
+  .main-nav {
+    margin-left: auto;
+    gap: 5px;
+  }
+  .nav-link {
+    font-size: 11px;
+  }
+  .header-actions {
+    gap: 5px;
+    margin-left: 0;
+  }
+  .chart-picker {
+    width: 91px;
+    padding: 0 6px;
+    gap: 2px;
+    height: 32px;
+  }
+  .chart-picker > svg:first-child {
+    display: none;
+  }
+  .chart-picker select {
+    font-size: 10px;
+  }
+  .add-chart-button {
+    width: 29px;
+    height: 29px;
+  }
+  .notification,
+  .avatar {
+    display: none;
+  }
+  .landing h1 {
+    font-size: clamp(38px, 10vw, 53px);
+  }
+  .plan-heading {
+    display: block;
+  }
+  .plan-heading h1 {
+    font-size: 21px;
+  }
+  .plan-heading p {
+    margin-top: 7px;
+    max-width: 100%;
+  }
+  .board-shell {
+    min-height: 320px;
+    height: min(92vw, 500px);
+    padding: 4px;
+  }
+  .goal-grid {
+    gap: 3px;
+  }
+  .goal-area {
+    gap: 1px;
+  }
+  .goal-cell {
+    border-radius: 5px;
+  }
+  .cell-label {
+    font-size: 6px;
+  }
+  .center-cell .cell-label,
+  .main-cell .cell-label {
+    font-size: 7px;
+  }
+  .analysis-card .area-bars {
+    display: flex;
+  }
+}
