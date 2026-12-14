@@ -1,36 +1,101 @@
-import type { AppData, Chart, Habit } from './types';
+import { AREAS, RING_POSITIONS } from './areas';
+import { areaName, habit } from './progress';
+import type { AppData, AppSettings, Chart, Habit } from './types';
 
-const STORAGE_KEY = 'buildyou-plan-v1';
+export const STORAGE_KEY = 'buildyou-plan-v2';
+const LEGACY_STORAGE_KEY = 'buildyou-plan-v1';
+
+export const defaultSettings = (): AppSettings => ({
+  theme: 'light',
+  language: 'tr',
+  lockFutureDates: false,
+  reminderEnabled: false,
+  reminderTime: '20:00',
+  onboardingDone: false,
+});
 
 export function emptyChart(title = '2027 Ana Hedef', year = 2027): Chart {
-  return { title, year, goals: {}, areaNames: {} };
+  return { title, year, goals: {}, areaNames: {}, areaColors: {}, reviews: [] };
+}
+
+function normalizeChart(raw: Partial<Chart>, fallbackYear = 2027): Chart {
+  return {
+    title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : `${fallbackYear} Ana Hedef`,
+    year: typeof raw.year === 'number' && raw.year >= 2020 && raw.year <= 2100 ? raw.year : fallbackYear,
+    goals: raw.goals && typeof raw.goals === 'object' ? raw.goals : {},
+    areaNames: raw.areaNames && typeof raw.areaNames === 'object' ? raw.areaNames : {},
+    areaColors: raw.areaColors && typeof raw.areaColors === 'object' ? raw.areaColors : {},
+    archived: Boolean(raw.archived),
+    reviews: Array.isArray(raw.reviews) ? raw.reviews : [],
+  };
+}
+
+export function migrateData(saved: unknown): AppData | null {
+  if (!saved || typeof saved !== 'object') return null;
+  const obj = saved as Record<string, unknown>;
+
+  if (obj.charts && typeof obj.charts === 'object') {
+    const rawCharts = obj.charts as Record<string, Partial<Chart>>;
+    const charts: Record<string, Chart> = {};
+    for (const [id, ch] of Object.entries(rawCharts)) {
+      if (ch && typeof ch === 'object') charts[id] = normalizeChart(ch);
+    }
+    const ids = Object.keys(charts);
+    if (!ids.length) charts['chart-2027'] = emptyChart();
+    const activeChartId =
+      typeof obj.activeChartId === 'string' && charts[obj.activeChartId]
+        ? obj.activeChartId
+        : Object.keys(charts)[0];
+    const settings: AppSettings = {
+      ...defaultSettings(),
+      ...((obj.settings && typeof obj.settings === 'object'
+        ? obj.settings
+        : {}) as Partial<AppSettings>),
+    };
+    return { schemaVersion: 2, activeChartId, charts, settings };
+  }
+
+  if (obj.plans && typeof obj.plans === 'object') {
+    const charts: Record<string, Chart> = {};
+    for (const [year, oldPlan] of Object.entries(
+      obj.plans as Record<string, { goals?: Record<string, Habit> }>,
+    )) {
+      charts[`chart-${year}`] = {
+        ...emptyChart(`${year} Ana Hedef`, Number(year) || 2027),
+        goals: oldPlan?.goals || {},
+      };
+    }
+    if (!Object.keys(charts).length) charts['chart-2027'] = emptyChart();
+    const activeChartId = charts[`chart-${obj.year}`]
+      ? `chart-${obj.year}`
+      : Object.keys(charts)[0];
+    return { schemaVersion: 2, activeChartId, charts, settings: defaultSettings() };
+  }
+
+  return null;
 }
 
 export function loadData(): AppData {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.charts && saved?.activeChartId && saved.charts[saved.activeChartId])
-      return saved as AppData;
-    if (saved?.plans) {
-      const charts: Record<string, Chart> = {};
-      for (const [year, oldPlan] of Object.entries(
-        saved.plans as Record<string, { goals?: Record<string, Habit> }>,
-      )) {
-        charts[`chart-${year}`] = {
-          ...emptyChart(`${year} Ana Hedef`, Number(year)),
-          goals: oldPlan.goals || {},
-        };
-      }
-      if (!Object.keys(charts).length) charts['chart-2027'] = emptyChart();
-      const activeChartId = charts[`chart-${saved.year}`]
-        ? `chart-${saved.year}`
-        : Object.keys(charts)[0];
-      return { activeChartId, charts };
+    const rawV2 = localStorage.getItem(STORAGE_KEY);
+    if (rawV2) {
+      const migrated = migrateData(JSON.parse(rawV2));
+      if (migrated) return migrated;
+    }
+    const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (rawV1) {
+      const migrated = migrateData(JSON.parse(rawV1));
+      if (migrated) return migrated;
     }
   } catch {
     /* Invalid local data starts a fresh chart. */
   }
-  return { activeChartId: 'chart-2027', charts: { 'chart-2027': emptyChart() } };
+  return {
+    schemaVersion: 2,
+    activeChartId: 'chart-2027',
+    charts: { 'chart-2027': emptyChart() },
+    settings: defaultSettings(),
+  };
 }
 
 export function saveData(data: AppData) {
@@ -39,4 +104,81 @@ export function saveData(data: AppData) {
   } catch {
     /* The current session still works. */
   }
+}
+
+export function exportAppDataJson(data: AppData): string {
+  return JSON.stringify(data, null, 2);
+}
+
+export function parseImportData(jsonText: string): AppData | null {
+  try {
+    const parsed = JSON.parse(jsonText);
+    return migrateData(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function encodeShareChart(chart: Chart): string {
+  const json = JSON.stringify(chart);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeShareChart(token: string): Chart | null {
+  try {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((token.length + 3) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return normalizeChart(parsed as Partial<Chart>);
+  } catch {
+    return null;
+  }
+}
+
+export function generateIcsForChart(chart: Chart): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//BuildYou//Mandala Chart//TR',
+    `X-WR-CALNAME:${chart.title.replace(/[\r\n,;]/g, ' ')}`,
+  ];
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const startDay = `${chart.year}0101`;
+
+  for (const area of AREAS) {
+    for (const index of RING_POSITIONS) {
+      const item = habit(chart, area.key, index);
+      if (!item.title.trim()) continue;
+      const summary = `${item.emoji ? `${item.emoji} ` : ''}${item.title} (${areaName(chart, area)})`.replace(
+        /[\r\n,;]/g,
+        ' ',
+      );
+      const rrule =
+        item.frequency === 'monthly'
+          ? 'FREQ=MONTHLY'
+          : item.frequency === 'weekly'
+            ? 'FREQ=WEEKLY'
+            : 'FREQ=DAILY';
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:buildyou-${chart.year}-${area.key}-${index}@buildyou.app`,
+        `DTSTAMP:${nowStamp}`,
+        `DTSTART;VALUE=DATE:${startDay}`,
+        `RRULE:${rrule};UNTIL=${chart.year}1231`,
+        `SUMMARY:${summary}`,
+        `DESCRIPTION:BuildYou Mandala Chart - ${chart.title}`,
+        'END:VEVENT',
+      );
+    }
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
 }

@@ -12,7 +12,23 @@ export type IconName =
   | 'plus'
   | 'check'
   | 'grid'
-  | 'spark';
+  | 'spark'
+  | 'sun'
+  | 'moon'
+  | 'download'
+  | 'upload'
+  | 'share'
+  | 'trash'
+  | 'copy'
+  | 'archive'
+  | 'flame'
+  | 'timer'
+  | 'search'
+  | 'globe'
+  | 'book'
+  | 'today'
+  | 'award'
+  | 'image';
 
 export function Icon({
   name,
@@ -24,11 +40,7 @@ export function Icon({
   style?: CSSProperties;
 }) {
   const paths: Record<IconName, React.ReactNode> = {
-    arrow: (
-      <>
-        <path d="M5 12h14m-6-6 6 6-6 6" />
-      </>
-    ),
+    arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
     back: <path d="M19 12H5m6 6-6-6 6-6" />,
     calendar: (
       <>
@@ -53,6 +65,86 @@ export function Icon({
     ),
     spark: (
       <path d="m12 2 1.8 7.2L21 11l-7.2 1.8L12 20l-1.8-7.2L3 11l7.2-1.8L12 2Zm7 16 .6 1.4L21 20l-1.4.6L19 22l-.6-1.4L17 20l1.4-.6L19 18Z" />
+    ),
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+      </>
+    ),
+    moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />,
+    download: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3" />,
+    upload: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7-5-5-5 5m5-5v12" />,
+    share: (
+      <>
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="6" cy="12" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </>
+    ),
+    copy: (
+      <>
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </>
+    ),
+    archive: (
+      <>
+        <rect x="2" y="3" width="20" height="5" rx="1" />
+        <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4" />
+      </>
+    ),
+    flame: (
+      <path d="M12 2c1 4-2 6-2 9a4 4 0 0 0 8 0c0-3-2-5-2-7-2 2-3 1-4-2Zm0 18a6 6 0 0 1-6-6c0-4 3-7 6-12 3 5 6 8 6 12a6 6 0 0 1-6 6Z" />
+    ),
+    timer: (
+      <>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 1.5M9 2h6" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m21 21-4.35-4.35" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+      </>
+    ),
+    book: (
+      <>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+      </>
+    ),
+    today: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+    award: (
+      <>
+        <circle cx="12" cy="8" r="6" />
+        <path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.12" />
+      </>
+    ),
+    image: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <path d="m21 15-5-5L5 21" />
+      </>
     ),
   };
   return (
@@ -91,7 +183,7 @@ export function Logo() {
         fill="#778c59"
       />
       <path
-        d="M29.2 30.2c9.2 0 16.3 2.6 16.3 10.5 0 5.5-4.1 9.6-9.2 9.6-4.7 0-7.1-3.7-7.1-8.4 0 4.7-2.5 8.4-7.2 8.4-5.1 0-9.2-4.1-9.2-9.6 0-7.9 7.2-10.5 16.4-10.5 16.4Z"
+        d="M29.2 30.2c9.2 0 16.3 2.6 16.3 10.5 0 5.5-4.1 9.6-9.2 9.6-4.7 0-7.1-3.7-7.1-8.4 0 4.7-2.5 8.4-7.2 8.4-5.1 0-9.2-4.1-9.2-9.6 0-7.9 7.2-10.5 16.4-10.5Z"
         fill="#aab987"
       />
       <path

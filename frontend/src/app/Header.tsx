@@ -1,5 +1,6 @@
 import type { AppData } from '../domain/goal';
 import { ChartPicker } from '../features/charts/components/ChartPicker';
+import { t } from '../shared/i18n';
 import { Icon, Logo } from '../shared/ui/Icon';
 import type { View } from './routes';
 
@@ -9,13 +10,22 @@ export function Header({
   onNavigate,
   onSelect,
   onNewChart,
+  onToggleTheme,
+  onToggleLang,
+  onOpenReminders,
 }: {
   view: View;
   data: AppData;
   onNavigate: (view: View) => void;
   onSelect: (id: string) => void;
   onNewChart: () => void;
+  onToggleTheme: () => void;
+  onToggleLang: () => void;
+  onOpenReminders: () => void;
 }) {
+  const lang = data.settings.language;
+  const dark = data.settings.theme === 'dark';
+
   return (
     <header className={`topbar ${view === 'charts' ? 'overview-header' : 'plan-header'}`}>
       <button
@@ -26,35 +36,78 @@ export function Header({
         <Logo />
         <span>BuildYou</span>
       </button>
-      {view === 'plan' && (
-        <>
-          <span className="header-divider" />
-          <button className="header-back" onClick={() => onNavigate('charts')}>
-            <Icon name="back" size={16} /> Chartlar
-          </button>
-          <span className="header-current">Hedef Planı</span>
-        </>
-      )}
+
+      <span className="header-divider" />
+      <nav className="main-nav" aria-label="Ana menü">
+        <button
+          type="button"
+          className={`nav-link ${view === 'charts' ? 'active' : ''}`}
+          onClick={() => onNavigate('charts')}
+        >
+          {t(lang, 'charts')}
+        </button>
+        <button
+          type="button"
+          className={`nav-link ${view === 'plan' ? 'active' : ''}`}
+          onClick={() => onNavigate('plan')}
+        >
+          {t(lang, 'plan')}
+        </button>
+        <button
+          type="button"
+          className={`nav-link ${view === 'today' ? 'active' : ''}`}
+          onClick={() => onNavigate('today')}
+        >
+          {t(lang, 'today')}
+        </button>
+        <button
+          type="button"
+          className={`nav-link ${view === 'review' ? 'active' : ''}`}
+          onClick={() => onNavigate('review')}
+        >
+          {t(lang, 'review')}
+        </button>
+      </nav>
+
       <div className="header-actions">
-        {view === 'plan' && (
+        {view !== 'charts' && view !== 'share' && (
           <>
             <ChartPicker data={data} onSelect={onSelect} />
             <button
               className="add-chart-button"
               type="button"
               onClick={onNewChart}
-              aria-label="Yeni chart oluştur"
-              title="Yeni chart"
+              aria-label={t(lang, 'newChart')}
+              title={t(lang, 'newChart')}
             >
               <Icon name="plus" size={18} />
             </button>
           </>
         )}
         <button
-          className="icon-button notification"
+          className="icon-button"
           type="button"
-          aria-label="Bildirimler"
-          title="Henüz bildirim yok"
+          onClick={onToggleLang}
+          aria-label="Dil değiştir"
+          title={lang === 'tr' ? 'Switch to English' : 'Türkçeye geç'}
+        >
+          <span className="lang-pill">{lang.toUpperCase()}</span>
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={dark ? t(lang, 'lightMode') : t(lang, 'darkMode')}
+          title={dark ? t(lang, 'lightMode') : t(lang, 'darkMode')}
+        >
+          <Icon name={dark ? 'sun' : 'moon'} size={18} />
+        </button>
+        <button
+          className={`icon-button notification ${data.settings.reminderEnabled ? 'is-enabled' : ''}`}
+          type="button"
+          onClick={onOpenReminders}
+          aria-label={t(lang, 'reminders')}
+          title={t(lang, 'reminders')}
         >
           <Icon name="bell" size={19} />
           <span className="notification-dot" />

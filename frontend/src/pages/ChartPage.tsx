@@ -1,20 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { areaByKey, habit } from '../domain/goal';
-import type { AreaKey, Chart, Habit } from '../domain/goal';
+import {
+  AREAS,
+  RING_POSITIONS,
+  areaByKey,
+  areaName,
+  areaProgress,
+  habit,
+  habitProgress,
+} from '../domain/goal';
+import type { AreaKey, Chart, Habit, Language } from '../domain/goal';
 import { FocusBoard } from '../features/board/components/FocusBoard';
 import { FullBoard } from '../features/board/components/FullBoard';
+import type { HabitAddress } from '../features/board/components/GoalTile';
 import type { Selection } from '../features/board/types';
 import { DetailPanel } from '../features/goals/components/DetailPanel';
 import { AnalysisPanel } from '../features/progress/components/AnalysisPanel';
+import { fireConfetti } from '../shared/confetti';
 import { dateString } from '../shared/date';
+import { t } from '../shared/i18n';
+import { Icon } from '../shared/ui/Icon';
 
 type ChartPageProps = {
   chart: Chart;
+  language: Language;
+  dark: boolean;
+  lockFutureDates: boolean;
+  readOnly?: boolean;
+  onCloneShared?: () => void;
   onChartEdit: (patch: Partial<Chart>) => void;
   onAreaEdit: (key: AreaKey, title: string) => void;
+  onAreaColorEdit: (key: AreaKey, color?: string) => void;
   onHabitEdit: (key: AreaKey, index: number, patch: Partial<Habit>) => void;
+  onSwapHabits: (from: HabitAddress, to: HabitAddress) => void;
+  onToggleLockFuture: (value: boolean) => void;
 };
+
+type FilterMode = 'all' | 'pending' | 'completed' | 'defined';
 
 const today = new Date();
 const initialDate = (year: number) =>
@@ -24,7 +46,20 @@ const initialDate = (year: number) =>
     today.getFullYear() === year ? today.getDate() : 1,
   );
 
-export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: ChartPageProps) {
+export function ChartPage({
+  chart,
+  language,
+  dark,
+  lockFutureDates,
+  readOnly = false,
+  onCloneShared,
+  onChartEdit,
+  onAreaEdit,
+  onAreaColorEdit,
+  onHabitEdit,
+  onSwapHabits,
+  onToggleLockFuture,
+}: ChartPageProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [displaySelection, setDisplaySelection] = useState<Selection | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -34,6 +69,8 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
     () => new Date(chart.year, initialDate(chart.year).getMonth(), 1),
   );
   const [selectedDate, setSelectedDate] = useState(() => dateString(initialDate(chart.year)));
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -60,11 +97,44 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
     [],
   );
 
+  // Keyboard shortcuts: Esc to close, Arrow keys to navigate habits, Space to toggle selected habit today
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (focusArea) closeFocus();
-      else setSelection(null);
+      const target = event.target as HTMLElement | null;
+      const inInput =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      if (event.key === 'Escape') {
+        if (focusArea) closeFocus();
+        else setSelection(null);
+        return;
+      }
+      if (inInput) return;
+
+      if (event.key === ' ' && selection?.kind === 'habit' && !readOnly) {
+        event.preventDefault();
+        toggleDay();
+        return;
+      }
+
+      if (
+        (event.key === 'ArrowRight' ||
+          event.key === 'ArrowLeft' ||
+          event.key === 'ArrowDown' ||
+          event.key === 'ArrowUp') &&
+        selection?.kind === 'habit'
+      ) {
+        event.preventDefault();
+        const posIdx = RING_POSITIONS.indexOf(selection.index as (typeof RING_POSITIONS)[number]);
+        const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+        const nextPosIdx = posIdx + delta;
+        if (nextPosIdx >= 0 && nextPosIdx < RING_POSITIONS.length) {
+          openHabit(selection.area, RING_POSITIONS[nextPosIdx]);
+        } else {
+          const areaIdx = AREAS.findIndex((a) => a.key === selection.area);
+          const nextArea = AREAS[(areaIdx + (delta > 0 ? 1 : AREAS.length - 1)) % AREAS.length];
+          openHabit(nextArea.key, RING_POSITIONS[delta > 0 ? 0 : RING_POSITIONS.length - 1]);
+        }
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -118,13 +188,42 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
   }
 
   function toggleDay() {
-    if (selection?.kind !== 'habit') return;
+    if (readOnly || selection?.kind !== 'habit') return;
     const item = habit(chart, selection.area, selection.index);
-    const dates = item.dates?.includes(selectedDate)
+    const prevHabitProg = habitProgress(item, chart.year);
+    const prevAreaProg = areaProgress(chart, selection.area);
+    const wasDone = item.dates?.includes(selectedDate);
+    const dates = wasDone
       ? item.dates.filter((date) => date !== selectedDate)
       : [...(item.dates || []), selectedDate].sort();
     onHabitEdit(selection.area, selection.index, { dates });
+
+    if (!wasDone) {
+      const nextItem = { ...item, dates };
+      const nextHabitProg = habitProgress(nextItem, chart.year);
+      if ((prevHabitProg < 1 && nextHabitProg >= 1) || (prevAreaProg < 1 && prevAreaProg + 1 / 8 >= 1)) {
+        fireConfetti();
+      }
+    }
   }
+
+  const todayIso = dateString(new Date());
+  const isHabitDimmed = (areaKey: AreaKey, index: number): boolean => {
+    if (!searchQuery.trim() && filterMode === 'all') return false;
+    const item = habit(chart, areaKey, index);
+    const area = areaByKey(areaKey);
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const hay = `${item.title} ${areaName(chart, area)} ${(item.tags || []).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return true;
+    }
+    if (filterMode === 'defined' && !item.title.trim()) return true;
+    if (filterMode === 'completed' && habitProgress(item, chart.year) < 1) return true;
+    if (filterMode === 'pending' && (!item.title.trim() || item.dates?.includes(todayIso))) {
+      return true;
+    }
+    return false;
+  };
 
   const focusPosition = focusArea ? areaByKey(focusArea).position : 4;
   const focusStyle = {
@@ -140,20 +239,58 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
 
   return (
     <section className="plan-page page-enter">
+      {readOnly && (
+        <div className="readonly-banner">
+          <span>🔗 {t(language, 'readOnlyBanner')}</span>
+          {onCloneShared && (
+            <button type="button" className="ghost-pill" onClick={onCloneShared}>
+              <Icon name="copy" size={14} /> {t(language, 'cloneShared')}
+            </button>
+          )}
+        </div>
+      )}
       <div className="plan-heading">
         <div>
           <span className="section-kicker">
             {chart.year} · {chart.title.toUpperCase()}
           </span>
           <h1>
-            {focusArea ? chart.areaNames?.[focusArea] || areaByKey(focusArea).name : 'Hedef planın'}
+            {focusArea
+              ? chart.areaNames?.[focusArea] || areaByKey(focusArea).name
+              : language === 'en'
+                ? 'Your Mandala Plan'
+                : 'Hedef planın'}
           </h1>
         </div>
-        <p>
-          {focusArea
-            ? 'Sekiz alışkanlık küçük hedefini, küçük hedefin de ana hedefini ilerletir.'
-            : 'Bir küçük hedef seçerek ona odaklan; alışkanlıklarını takvimde yönet.'}
-        </p>
+        <div className="board-filter-bar">
+          <div className="search-input-wrap compact">
+            <Icon name="search" size={14} />
+            <input
+              className="text-field"
+              value={searchQuery}
+              placeholder={t(language, 'searchHabits')}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <div className="filter-pills compact">
+            {(['all', 'pending', 'completed', 'defined'] as FilterMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={filterMode === mode ? 'is-active' : ''}
+                onClick={() => setFilterMode(mode)}
+              >
+                {mode === 'all'
+                  ? t(language, 'filterAll')
+                  : mode === 'pending'
+                    ? t(language, 'filterPendingToday')
+                    : mode === 'completed'
+                      ? t(language, 'filterCompleted')
+                      : t(language, 'filterDefined')}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="plan-layout">
         <div className="board-shell focus-host" style={focusStyle}>
@@ -167,7 +304,10 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
               onArea={openArea}
               onHabit={openHabit}
               onMain={() => setSelection({ kind: 'main' })}
+              onSwapHabits={onSwapHabits}
               selected={selection}
+              isHabitDimmed={isHabitDimmed}
+              readOnly={readOnly}
             />
           </div>
           {focusArea && (
@@ -179,13 +319,15 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
                 onArea={openArea}
                 onHabit={openHabit}
                 onMain={() => setSelection({ kind: 'main' })}
+                onSwapHabits={onSwapHabits}
                 onBack={closeFocus}
+                readOnly={readOnly}
               />
             </div>
           )}
         </div>
         <div className="side-stage">
-          <AnalysisPanel chart={chart} hidden={!!selection} />
+          <AnalysisPanel chart={chart} hidden={!!selection} language={language} />
           {displaySelection && (
             <DetailPanel
               key={panelKey}
@@ -194,21 +336,27 @@ export function ChartPage({ chart, onChartEdit, onAreaEdit, onHabitEdit }: Chart
               open={panelOpen}
               selectedDate={selectedDate}
               month={month}
+              language={language}
+              dark={dark}
+              lockFutureDates={lockFutureDates}
+              readOnly={readOnly}
               onClose={closeSidebar}
               onArea={openArea}
               onHabit={openHabit}
               onChartEdit={onChartEdit}
               onAreaEdit={onAreaEdit}
+              onAreaColorEdit={onAreaColorEdit}
               onHabitEdit={onHabitEdit}
               onMonth={changeMonth}
               onDate={setSelectedDate}
               onToggleDay={toggleDay}
+              onToggleLockFuture={onToggleLockFuture}
             />
           )}
         </div>
       </div>
       <div className="board-note">
-        <span className="note-star">✳</span> Küçük hedefler çevresindeki sekiz alışkanlıkla ilerler.
+        <span className="note-star">✳</span> {t(language, 'shortcutsHint')}
       </div>
     </section>
   );

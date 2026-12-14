@@ -1,23 +1,21 @@
-import type { CSSProperties } from 'react';
-import { AREAS, areaName, areaProgress, formatNumber } from '../../../domain/goal';
+import { AREAS, areaName, areaPalette, areaProgress, formatPercent } from '../../../domain/goal';
 import type { Chart } from '../../../domain/goal';
 
-export function AreaBars({ chart, compact = false }: { chart: Chart; compact?: boolean }) {
+export function AreaBars({ chart }: { chart: Chart }) {
   return (
-    <div className={`area-bars ${compact ? 'compact' : ''}`}>
+    <div className="area-bars">
       {AREAS.map((area) => {
         const value = areaProgress(chart, area.key);
+        const pal = areaPalette(chart, area);
         return (
-          <div
-            className="area-bar"
-            key={area.key}
-            style={{ '--row-accent': area.color } as CSSProperties}
-          >
-            <span>{areaName(chart, area)}</span>
-            <div className="bar-track">
-              <div className="bar-fill" style={{ width: `${value * 100}%` }} />
+          <div className="area-bar-row" key={area.key}>
+            <div className="area-bar-head">
+              <span>{areaName(chart, area)}</span>
+              <strong>{formatPercent(value)}</strong>
             </div>
-            <em>{formatNumber(value * 8)} / 8</em>
+            <div className="area-bar-track">
+              <span style={{ width: `${value * 100}%`, background: pal.color }} />
+            </div>
           </div>
         );
       })}

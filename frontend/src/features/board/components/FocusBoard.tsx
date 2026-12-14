@@ -3,6 +3,7 @@ import type { Area, AreaKey, Chart } from '../../../domain/goal';
 import { Icon } from '../../../shared/ui/Icon';
 import type { Selection } from '../types';
 import { GoalTile } from './GoalTile';
+import type { HabitAddress } from './GoalTile';
 
 export function FocusBoard({
   chart,
@@ -11,7 +12,9 @@ export function FocusBoard({
   onArea,
   onHabit,
   onMain,
+  onSwapHabits,
   onBack,
+  readOnly = false,
 }: {
   chart: Chart;
   area: Area;
@@ -19,7 +22,9 @@ export function FocusBoard({
   onArea: (key: AreaKey) => void;
   onHabit: (key: AreaKey, index: number) => void;
   onMain: () => void;
+  onSwapHabits?: (from: HabitAddress, to: HabitAddress) => void;
   onBack: () => void;
+  readOnly?: boolean;
 }) {
   return (
     <div className="focus-workspace">
@@ -44,7 +49,9 @@ export function FocusBoard({
                 onArea={onArea}
                 onHabit={onHabit}
                 onMain={onMain}
+                onSwapHabits={onSwapHabits}
                 selected={selected}
+                readOnly={readOnly}
               />
             ))}
           </div>

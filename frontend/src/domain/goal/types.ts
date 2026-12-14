@@ -1,5 +1,12 @@
 export type AreaKey =
-  'learning' | 'health' | 'career' | 'finance' | 'projects' | 'relationships' | 'life' | 'growth';
+  | 'learning'
+  | 'health'
+  | 'career'
+  | 'finance'
+  | 'projects'
+  | 'relationships'
+  | 'life'
+  | 'growth';
 
 export type Area = {
   key: AreaKey;
@@ -9,11 +16,66 @@ export type Area = {
   edge: string;
   position: number;
 };
-export type Habit = { title: string; target: number; dates: string[] };
+
+export type HabitFrequency = 'custom' | 'daily' | 'weekly' | 'monthly';
+export type HabitPriority = 'low' | 'medium' | 'high';
+
+export type HabitEntry = {
+  date: string;
+  note?: string;
+  value?: number;
+  minutes?: number;
+};
+
+export type Habit = {
+  title: string;
+  target: number;
+  dates: string[];
+  entries?: Record<string, HabitEntry>;
+  frequency?: HabitFrequency;
+  frequencyCount?: number;
+  unit?: string;
+  dailyGoal?: number;
+  emoji?: string;
+  tags?: string[];
+  priority?: HabitPriority;
+  subGoals?: string[];
+};
+
+export type ReviewEntry = {
+  id: string;
+  period: string;
+  createdAt: string;
+  wins: string;
+  challenges: string;
+  nextFocus: string;
+};
+
 export type Chart = {
   title: string;
   year: number;
   goals: Record<string, Habit>;
   areaNames: Partial<Record<AreaKey, string>>;
+  areaColors?: Partial<Record<AreaKey, string>>;
+  archived?: boolean;
+  reviews?: ReviewEntry[];
 };
-export type AppData = { activeChartId: string; charts: Record<string, Chart> };
+
+export type Language = 'tr' | 'en';
+export type ThemeMode = 'light' | 'dark';
+
+export type AppSettings = {
+  theme: ThemeMode;
+  language: Language;
+  lockFutureDates: boolean;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  onboardingDone: boolean;
+};
+
+export type AppData = {
+  schemaVersion: 2;
+  activeChartId: string;
+  charts: Record<string, Chart>;
+  settings: AppSettings;
+};
