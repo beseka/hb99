@@ -1,4 +1,5 @@
 import { AREAS, RING_POSITIONS } from './areas';
+import { dateString } from '../../shared/date';
 import type { Area, AreaKey, Chart, Habit } from './types';
 
 export const habitId = (area: AreaKey, index: number) => `${area}-${index}`;
@@ -19,6 +20,8 @@ export const habit = (chart: Chart, area: AreaKey, index: number): Habit =>
   chart.goals[habitId(area, index)] || emptyHabit();
 
 export const count = (item: Habit) => new Set(item.dates || []).size;
+export const countInYear = (item: Habit, year: number) =>
+  new Set((item.dates || []).filter((date) => date.startsWith(`${year}-`))).size;
 
 export const isLeapYear = (year: number) =>
   (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -29,11 +32,29 @@ export const effectiveTarget = (item: Habit, year = new Date().getFullYear()): n
   if (freq === 'daily') return isLeapYear(year) ? 366 : 365;
   if (freq === 'weekly') return Math.min(366, perPeriod * 52);
   if (freq === 'monthly') return Math.min(366, perPeriod * 12);
+  if (item.customRule?.kind === 'weekdays') {
+    const weekdays = item.customRule.weekdays || [];
+    let total = 0;
+    for (let day = new Date(year, 0, 1); day.getFullYear() === year; day.setDate(day.getDate() + 1)) {
+      if (weekdays.includes(day.getDay())) total += 1;
+    }
+    return Math.max(1, total);
+  }
+  if (item.customRule?.kind === 'interval') {
+    const interval = Math.max(1, item.customRule.intervalDays || 1);
+    const start = item.customRule.startDate ? new Date(`${item.customRule.startDate}T12:00:00`) : new Date(year, 0, 1);
+    const yearEnd = new Date(year + 1, 0, 1);
+    let total = 0;
+    for (let day = new Date(start); day < yearEnd; day.setDate(day.getDate() + interval)) {
+      if (day.getFullYear() === year) total += 1;
+    }
+    return Math.max(1, total);
+  }
   return Math.max(1, Number(item.target) || 1);
 };
 
 export const habitProgress = (item: Habit, year?: number) =>
-  Math.min(count(item) / Math.max(1, year ? effectiveTarget(item, year) : Math.max(1, Number(item.target) || 1)), 1);
+  Math.min((year ? countInYear(item, year) : count(item)) / Math.max(1, year ? effectiveTarget(item, year) : Math.max(1, Number(item.target) || 1)), 1);
 
 export const areaProgress = (chart: Chart, area: AreaKey) =>
   RING_POSITIONS.reduce<number>(
@@ -86,7 +107,7 @@ function parseDayNumber(iso: string): number {
 export function currentStreak(dates: string[] = [], referenceDate?: string): number {
   const unique = Array.from(new Set(dates)).sort();
   if (!unique.length) return 0;
-  const now = referenceDate || new Date().toISOString().slice(0, 10);
+  const now = referenceDate || dateString(new Date());
   const todayNum = parseDayNumber(now);
   const daySet = new Set(unique.map(parseDayNumber));
   let cursor = daySet.has(todayNum) ? todayNum : daySet.has(todayNum - 1) ? todayNum - 1 : -1;
@@ -122,7 +143,7 @@ export function dailyActivityMap(chart: Chart): Record<string, number> {
   for (const area of AREAS) {
     for (const index of RING_POSITIONS) {
       const item = habit(chart, area.key, index);
-      for (const date of new Set(item.dates || [])) {
+      for (const date of new Set((item.dates || []).filter((entry) => entry.startsWith(`${chart.year}-`)))) {
         map[date] = (map[date] || 0) + 1;
       }
     }

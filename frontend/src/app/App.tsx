@@ -12,6 +12,7 @@ import type { HabitAddress } from '../features/board/components/GoalTile';
 import { NewChartModal } from '../features/charts/components/NewChartModal';
 import { ChartPage } from '../pages/ChartPage';
 import { OverviewPage } from '../pages/OverviewPage';
+import { PomodoroPage } from '../pages/PomodoroPage';
 import { ReviewPage } from '../pages/ReviewPage';
 import { TodayPage } from '../pages/TodayPage';
 import { dateString } from '../shared/date';
@@ -26,6 +27,7 @@ export default function App() {
   const [route, setRoute] = useState<RouteInfo>(routeFromHash);
   const [newChartOpen, setNewChartOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [pomodoroHabitKey, setPomodoroHabitKey] = useState<string>();
   const lastNotifiedDay = useRef<string>('');
 
   const chart = data.charts[data.activeChartId] || Object.values(data.charts)[0];
@@ -50,7 +52,9 @@ export default function App() {
       const next = routeFromHash();
       setRoute(next);
       if (next.view === 'plan' && next.chartId) {
-        setData((prev) => (prev.charts[next.chartId!] ? { ...prev, activeChartId: next.chartId! } : prev));
+        setData((prev) =>
+          prev.charts[next.chartId!] ? { ...prev, activeChartId: next.chartId! } : prev,
+        );
       }
     };
     window.addEventListener('hashchange', onHash);
@@ -63,6 +67,7 @@ export default function App() {
     const check = () => {
       if (Notification.permission !== 'granted') return;
       const now = new Date();
+      if (chart.year !== now.getFullYear()) return;
       const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const todayIso = dateString(now);
       if (hhmm === data.settings.reminderTime && lastNotifiedDay.current !== todayIso) {
@@ -77,10 +82,17 @@ export default function App() {
     };
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
-  }, [data.settings.reminderEnabled, data.settings.reminderTime, data.settings.language, chart.title]);
+  }, [
+    data.settings.reminderEnabled,
+    data.settings.reminderTime,
+    data.settings.language,
+    chart.title,
+    chart.year,
+  ]);
 
   function navigate(next: View, chartId?: string) {
-    const targetHash = next === 'plan' && chartId ? `/plan/${encodeURIComponent(chartId)}` : `/${next}`;
+    const targetHash =
+      next === 'plan' && chartId ? `/plan/${encodeURIComponent(chartId)}` : `/${next}`;
     location.hash = targetHash;
     setRoute({ view: next, chartId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -227,7 +239,8 @@ export default function App() {
       if (ids.length <= 1) return prev;
       const nextCharts = { ...prev.charts };
       delete nextCharts[id];
-      const nextActive = prev.activeChartId === id ? Object.keys(nextCharts)[0] : prev.activeChartId;
+      const nextActive =
+        prev.activeChartId === id ? Object.keys(nextCharts)[0] : prev.activeChartId;
       return { ...prev, activeChartId: nextActive, charts: nextCharts };
     });
   }
@@ -266,6 +279,7 @@ export default function App() {
           patchSettings({ language: data.settings.language === 'tr' ? 'en' : 'tr' })
         }
         onOpenReminders={() => setRemindersOpen(true)}
+        onImport={(imported) => setData(imported)}
       />
       <main>
         {route.view === 'charts' && (
@@ -276,7 +290,6 @@ export default function App() {
             onDuplicate={duplicateChart}
             onToggleArchive={toggleArchiveChart}
             onDelete={deleteChart}
-            onImport={(imported) => setData(imported)}
           />
         )}
         {route.view === 'plan' && (
@@ -292,12 +305,27 @@ export default function App() {
             onHabitEdit={patchHabit}
             onSwapHabits={swapHabits}
             onToggleLockFuture={(val) => patchSettings({ lockFutureDates: val })}
+            onOpenReview={() => navigate('review')}
           />
         )}
         {route.view === 'today' && (
           <TodayPage
             chart={chart}
             language={data.settings.language}
+            onHabitEdit={patchHabit}
+            onOpenPlan={() => navigate('plan', data.activeChartId)}
+            onOpenPomodoro={(area, index) => {
+              setPomodoroHabitKey(`${area}-${index}`);
+              navigate('pomodoro');
+            }}
+          />
+        )}
+        {route.view === 'pomodoro' && (
+          <PomodoroPage
+            key={data.activeChartId}
+            chart={chart}
+            language={data.settings.language}
+            initialHabitKey={pomodoroHabitKey}
             onHabitEdit={patchHabit}
             onOpenPlan={() => navigate('plan', data.activeChartId)}
           />

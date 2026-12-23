@@ -8,6 +8,7 @@ import {
   areaProgress,
   habit,
   habitProgress,
+  todayStatus,
 } from '../domain/goal';
 import type { AreaKey, Chart, Habit, Language } from '../domain/goal';
 import { FocusBoard } from '../features/board/components/FocusBoard';
@@ -20,6 +21,7 @@ import { fireConfetti } from '../shared/confetti';
 import { dateString } from '../shared/date';
 import { t } from '../shared/i18n';
 import { Icon } from '../shared/ui/Icon';
+import { FilterSelect } from '../shared/ui/FilterSelect';
 
 type ChartPageProps = {
   chart: Chart;
@@ -34,6 +36,7 @@ type ChartPageProps = {
   onHabitEdit: (key: AreaKey, index: number, patch: Partial<Habit>) => void;
   onSwapHabits: (from: HabitAddress, to: HabitAddress) => void;
   onToggleLockFuture: (value: boolean) => void;
+  onOpenReview?: () => void;
 };
 
 type FilterMode = 'all' | 'pending' | 'completed' | 'defined';
@@ -59,6 +62,7 @@ export function ChartPage({
   onHabitEdit,
   onSwapHabits,
   onToggleLockFuture,
+  onOpenReview,
 }: ChartPageProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [displaySelection, setDisplaySelection] = useState<Selection | null>(null);
@@ -102,13 +106,17 @@ export function ChartPage({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const inInput =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT');
       if (event.key === 'Escape') {
         if (focusArea) closeFocus();
         else setSelection(null);
         return;
       }
       if (inInput) return;
+      if (target?.closest('.goal-sidebar')) return;
 
       if (event.key === ' ' && selection?.kind === 'habit' && !readOnly) {
         event.preventDefault();
@@ -189,6 +197,8 @@ export function ChartPage({
 
   function toggleDay() {
     if (readOnly || selection?.kind !== 'habit') return;
+    if (chart.year !== new Date().getFullYear()) return;
+    if (lockFutureDates && selectedDate > dateString(new Date())) return;
     const item = habit(chart, selection.area, selection.index);
     const prevHabitProg = habitProgress(item, chart.year);
     const prevAreaProg = areaProgress(chart, selection.area);
@@ -201,7 +211,10 @@ export function ChartPage({
     if (!wasDone) {
       const nextItem = { ...item, dates };
       const nextHabitProg = habitProgress(nextItem, chart.year);
-      if ((prevHabitProg < 1 && nextHabitProg >= 1) || (prevAreaProg < 1 && prevAreaProg + 1 / 8 >= 1)) {
+      if (
+        (prevHabitProg < 1 && nextHabitProg >= 1) ||
+        (prevAreaProg < 1 && prevAreaProg + 1 / 8 >= 1)
+      ) {
         fireConfetti();
       }
     }
@@ -214,12 +227,13 @@ export function ChartPage({
     const area = areaByKey(areaKey);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const hay = `${item.title} ${areaName(chart, area)} ${(item.tags || []).join(' ')}`.toLowerCase();
+      const hay =
+        `${item.title} ${areaName(chart, area)} ${(item.tags || []).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return true;
     }
     if (filterMode === 'defined' && !item.title.trim()) return true;
     if (filterMode === 'completed' && habitProgress(item, chart.year) < 1) return true;
-    if (filterMode === 'pending' && (!item.title.trim() || item.dates?.includes(todayIso))) {
+    if (filterMode === 'pending' && (!item.title.trim() || todayStatus(item, todayIso, chart.year) !== 'due')) {
       return true;
     }
     return false;
@@ -272,24 +286,17 @@ export function ChartPage({
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          <div className="filter-pills compact">
-            {(['all', 'pending', 'completed', 'defined'] as FilterMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className={filterMode === mode ? 'is-active' : ''}
-                onClick={() => setFilterMode(mode)}
-              >
-                {mode === 'all'
-                  ? t(language, 'filterAll')
-                  : mode === 'pending'
-                    ? t(language, 'filterPendingToday')
-                    : mode === 'completed'
-                      ? t(language, 'filterCompleted')
-                      : t(language, 'filterDefined')}
-              </button>
-            ))}
-          </div>
+          <FilterSelect<FilterMode>
+            value={filterMode}
+            language={language}
+            onChange={setFilterMode}
+            options={[
+              { value: 'all', label: t(language, 'filterAll') },
+              { value: 'pending', label: t(language, 'filterPendingToday') },
+              { value: 'completed', label: t(language, 'filterCompleted') },
+              { value: 'defined', label: t(language, 'filterDefined') },
+            ]}
+          />
         </div>
       </div>
       <div className="plan-layout">
@@ -327,7 +334,12 @@ export function ChartPage({
           )}
         </div>
         <div className="side-stage">
-          <AnalysisPanel chart={chart} hidden={!!selection} language={language} />
+          <AnalysisPanel
+            chart={chart}
+            hidden={!!selection}
+            language={language}
+            onOpenReview={onOpenReview}
+          />
           {displaySelection && (
             <DetailPanel
               key={panelKey}

@@ -101,7 +101,7 @@ export function exportMandalaPng(chart: Chart, dark = false) {
         const area = areaByKey(group);
         const pal = areaPalette(chart, area);
         const item = habit(chart, group, index);
-        label = `${item.emoji ? `${item.emoji} ` : ''}${item.title}`;
+        label = item.title;
         progress = habitProgress(item, chart.year);
         accent = pal.color;
       }

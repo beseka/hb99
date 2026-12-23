@@ -1,95 +1,95 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Language } from '../../../domain/goal';
-import { t } from '../../../shared/i18n';
 import { Icon } from '../../../shared/ui/Icon';
 
 const PRESETS = [15, 25, 50];
 
 export function PomodoroTimer({
   language,
-  totalMinutes,
-  onLogMinutes,
+  onLogSeconds,
+  onEngagedChange,
 }: {
   language: Language;
-  totalMinutes: number;
-  onLogMinutes: (minutes: number) => void;
+  onLogSeconds: (seconds: number) => void;
+  onEngagedChange: (engaged: boolean) => void;
 }) {
   const [preset, setPreset] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
+  const deadline = useRef(0);
+  const elapsed = preset * 60 - secondsLeft;
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          onLogMinutes(preset);
-          return preset * 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [running, preset, onLogMinutes]);
+    const id = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0) setRunning(false);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [running]);
 
-  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const secs = String(secondsLeft % 60).padStart(2, '0');
-  const elapsedMin = Math.max(1, Math.round((preset * 60 - secondsLeft) / 60));
+  const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const seconds = String(secondsLeft % 60).padStart(2, '0');
+
+  const reset = () => {
+    setRunning(false);
+    setSecondsLeft(preset * 60);
+    onEngagedChange(false);
+  };
+
+  const save = () => {
+    if (elapsed <= 0) return;
+    setRunning(false);
+    onLogSeconds(elapsed);
+    setSecondsLeft(preset * 60);
+    onEngagedChange(false);
+  };
 
   return (
-    <div className="pomodoro-box">
+    <div className="pomodoro-box pomodoro-large">
       <div className="pomodoro-head">
-        <span>
-          <Icon name="timer" size={14} /> {t(language, 'pomodoro')}
-        </span>
-        {totalMinutes > 0 && (
-          <small>
-            {totalMinutes} {language === 'en' ? 'min total' : 'dk toplam'}
-          </small>
-        )}
+        <span><Icon name="timer" size={17} /> Pomodoro</span>
+        <small>{language === 'en' ? 'Focus session' : 'Odak oturumu'}</small>
       </div>
       <div className="pomodoro-presets">
-        {PRESETS.map((m) => (
+        {PRESETS.map((value) => (
           <button
-            key={m}
+            key={value}
             type="button"
-            className={preset === m ? 'is-active' : ''}
-            onClick={() => {
-              setRunning(false);
-              setPreset(m);
-              setSecondsLeft(m * 60);
-            }}
+            className={preset === value ? 'is-active' : ''}
+            disabled={elapsed > 0 || running}
+            onClick={() => { setPreset(value); setSecondsLeft(value * 60); }}
           >
-            {m} dk
+            {value} dk
           </button>
         ))}
       </div>
-      <div className="pomodoro-clock">
-        {mins}:{secs}
-      </div>
+      <div className="pomodoro-clock" role="timer" aria-live="off">{minutes}:{seconds}</div>
+      {secondsLeft === 0 && (
+        <p className="pomodoro-ready">{language === 'en' ? 'Session ended. Save the work when ready.' : 'Süre doldu. Çalışmanı kaydedebilirsin.'}</p>
+      )}
       <div className="pomodoro-actions">
-        <button type="button" className="pomodoro-primary" onClick={() => setRunning((r) => !r)}>
-          {running ? t(language, 'pause') : t(language, 'start')}
-        </button>
         <button
           type="button"
+          className="pomodoro-primary"
+          disabled={secondsLeft === 0}
           onClick={() => {
-            setRunning(false);
-            setSecondsLeft(preset * 60);
+            if (running) {
+              setSecondsLeft(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+              setRunning(false);
+            } else {
+              deadline.current = Date.now() + secondsLeft * 1000;
+              setRunning(true);
+              onEngagedChange(true);
+            }
           }}
         >
-          {t(language, 'reset')}
+          {running ? (language === 'en' ? 'Pause' : 'Duraklat') : elapsed > 0 ? (language === 'en' ? 'Continue' : 'Devam et') : (language === 'en' ? 'Start' : 'Başlat')}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRunning(false);
-            onLogMinutes(elapsedMin);
-            setSecondsLeft(preset * 60);
-          }}
-        >
-          +{elapsedMin} dk
+        <button type="button" onClick={reset}>{language === 'en' ? 'Reset' : 'Sıfırla'}</button>
+        <button type="button" className="pomodoro-save" disabled={elapsed <= 0} onClick={save}>
+          {language === 'en' ? 'Save work' : 'Çalışmayı kaydet'}
         </button>
       </div>
     </div>

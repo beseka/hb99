@@ -51,7 +51,6 @@ export function GoalTile({
   let tileArea: Area;
   let palette: { color: string; tint: string; edge: string };
   let title: string;
-  let emoji = '';
   let value: number;
   let kind: 'main-cell' | 'center-cell' | 'habit-cell';
   let action: () => void;
@@ -83,9 +82,8 @@ export function GoalTile({
     palette = areaPalette(chart, tileArea);
     const item = habit(chart, group, index);
     title = item.title;
-    emoji = item.emoji || '';
     value = habitProgress(item, chart.year);
-    streak = currentStreak(item.dates);
+    streak = currentStreak(item.dates.filter((date) => date.startsWith(`${chart.year}-`)));
     priority = item.priority;
     kind = 'habit-cell';
     action = () => onHabit(group, index);
@@ -145,7 +143,6 @@ export function GoalTile({
       {...dataProps}
     >
       {priority === 'high' && kind === 'habit-cell' && <span className="cell-priority-dot" />}
-      {emoji && <span className="cell-emoji">{emoji}</span>}
       <span className="cell-label">{title}</span>
       {kind === 'habit-cell' && !title && (
         <span className="cell-plus">

@@ -8,6 +8,7 @@ export {
   chartProgress,
   completedHabits,
   count,
+  countInYear,
   currentStreak,
   dailyActivityMap,
   definedHabits,
@@ -26,6 +27,8 @@ export {
   totalHabitValue,
 } from './progress';
 export { computeBadges, badgeLabel } from './achievements';
+export { chartIsCurrentYear, compareTodayPriority, focusSecondsToday, formatFocusDuration, periodCompletions, todayHabits, todayStatus } from './schedule';
+export type { TodayHabit, TodayStatus } from './schedule';
 export { CHART_TEMPLATES, buildChartFromTemplate } from './templates';
 export {
   STORAGE_KEY,
@@ -46,6 +49,7 @@ export type {
   Area,
   AreaKey,
   Chart,
+  CustomRule,
   Habit,
   HabitEntry,
   HabitFrequency,

@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
+import { exportAppDataJson, parseImportData } from '../domain/goal';
 import type { AppData } from '../domain/goal';
 import { ChartPicker } from '../features/charts/components/ChartPicker';
+import { downloadTextFile } from '../shared/exportBoard';
 import { t } from '../shared/i18n';
 import { Icon, Logo } from '../shared/ui/Icon';
 import type { View } from './routes';
@@ -13,6 +16,7 @@ export function Header({
   onToggleTheme,
   onToggleLang,
   onOpenReminders,
+  onImport,
 }: {
   view: View;
   data: AppData;
@@ -22,9 +26,31 @@ export function Header({
   onToggleTheme: () => void;
   onToggleLang: () => void;
   onOpenReminders: () => void;
+  onImport: (imported: AppData) => void;
 }) {
   const lang = data.settings.language;
   const dark = data.settings.theme === 'dark';
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const closeOnOutside = (event: PointerEvent) => {
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    return () => document.removeEventListener('pointerdown', closeOnOutside);
+  }, []);
+
+  const handleImport = async (file?: File) => {
+    if (!file) return;
+    const imported = parseImportData(await file.text());
+    if (imported) onImport(imported);
+    setNotice(t(lang, imported ? 'importSuccess' : 'importError'));
+  };
 
   return (
     <header className={`topbar ${view === 'charts' ? 'overview-header' : 'plan-header'}`}>
@@ -59,6 +85,13 @@ export function Header({
           onClick={() => onNavigate('today')}
         >
           {t(lang, 'today')}
+        </button>
+        <button
+          type="button"
+          className={`nav-link ${view === 'pomodoro' ? 'active' : ''}`}
+          onClick={() => onNavigate('pomodoro')}
+        >
+          Pomodoro
         </button>
         <button
           type="button"
@@ -112,8 +145,74 @@ export function Header({
           <Icon name="bell" size={19} />
           <span className="notification-dot" />
         </button>
-        <div className="avatar" aria-label="Profil">
-          BY
+        <div
+          className="profile-menu"
+          ref={profileRef}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setProfileOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            className="avatar"
+            aria-label={lang === 'en' ? 'Profile settings' : 'Profil ayarları'}
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
+            onClick={() => setProfileOpen((open) => !open)}
+          >
+            BY
+          </button>
+          {profileOpen && (
+            <div
+              className="profile-dropdown"
+              role="menu"
+              aria-label={lang === 'en' ? 'Profile settings' : 'Profil ayarları'}
+            >
+              <div className="profile-dropdown-head">
+                <span className="section-kicker">{lang === 'en' ? 'PROFILE' : 'PROFİL'}</span>
+                <strong>{lang === 'en' ? 'Profile settings' : 'Profil ayarları'}</strong>
+              </div>
+              <div className="profile-backup-section">
+                <span>{lang === 'en' ? 'Data backup' : 'Veri yedekleme'}</span>
+                <p>
+                  {lang === 'en'
+                    ? 'Save your charts or restore a backup.'
+                    : 'Chartlarını kaydet veya yedekten geri yükle.'}
+                </p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    downloadTextFile(
+                      `buildyou-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                      exportAppDataJson(data),
+                      'application/json',
+                    )
+                  }
+                >
+                  <Icon name="download" size={16} /> {t(lang, 'backupExport')}
+                </button>
+                <button type="button" role="menuitem" onClick={() => fileRef.current?.click()}>
+                  <Icon name="upload" size={16} /> {t(lang, 'backupImport')}
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(event) => {
+                    void handleImport(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+                {notice && (
+                  <p className="profile-notice" role="status">
+                    {notice}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

@@ -25,6 +25,14 @@ export type HabitEntry = {
   note?: string;
   value?: number;
   minutes?: number;
+  focusSessions?: { id: string; endedAt: string; seconds: number }[];
+};
+
+export type CustomRule = {
+  kind: 'total' | 'weekdays' | 'interval';
+  weekdays?: number[];
+  intervalDays?: number;
+  startDate?: string;
 };
 
 export type Habit = {
@@ -34,6 +42,7 @@ export type Habit = {
   entries?: Record<string, HabitEntry>;
   frequency?: HabitFrequency;
   frequencyCount?: number;
+  customRule?: CustomRule;
   unit?: string;
   dailyGoal?: number;
   emoji?: string;

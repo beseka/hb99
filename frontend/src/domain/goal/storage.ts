@@ -157,21 +157,34 @@ export function generateIcsForChart(chart: Chart): string {
     for (const index of RING_POSITIONS) {
       const item = habit(chart, area.key, index);
       if (!item.title.trim()) continue;
-      const summary = `${item.emoji ? `${item.emoji} ` : ''}${item.title} (${areaName(chart, area)})`.replace(
+      const summary = `${item.title} (${areaName(chart, area)})`.replace(
         /[\r\n,;]/g,
         ' ',
       );
-      const rrule =
-        item.frequency === 'monthly'
-          ? 'FREQ=MONTHLY'
-          : item.frequency === 'weekly'
-            ? 'FREQ=WEEKLY'
-            : 'FREQ=DAILY';
+      let rrule = '';
+      let firstDay = startDay;
+      if (item.frequency === 'daily') rrule = 'FREQ=DAILY';
+      else if (item.frequency === 'custom' && item.customRule?.kind === 'weekdays') {
+        const dayNames = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+        const selected = (item.customRule.weekdays || []).map((day) => dayNames[day]).filter(Boolean);
+        if (selected.length) rrule = `FREQ=WEEKLY;BYDAY=${selected.join(',')}`;
+      } else if (item.frequency === 'custom' && item.customRule?.kind === 'interval') {
+        rrule = `FREQ=DAILY;INTERVAL=${Math.max(1, item.customRule.intervalDays || 1)}`;
+        if (item.customRule.startDate?.startsWith(`${chart.year}-`)) firstDay = item.customRule.startDate.replace(/-/g, '');
+      }
+      if (!rrule) {
+        const description = item.frequency === 'weekly' || item.frequency === 'monthly'
+          ? `${item.frequencyCount || 1} different days per ${item.frequency === 'weekly' ? 'week' : 'month'}`
+          : `${item.target} completed days in ${chart.year}`;
+        lines.push('BEGIN:VTODO', `UID:buildyou-${chart.year}-${area.key}-${index}@buildyou.app`,
+          `DTSTAMP:${nowStamp}`, `SUMMARY:${summary}`, `DESCRIPTION:${description}`, 'END:VTODO');
+        continue;
+      }
       lines.push(
         'BEGIN:VEVENT',
         `UID:buildyou-${chart.year}-${area.key}-${index}@buildyou.app`,
         `DTSTAMP:${nowStamp}`,
-        `DTSTART;VALUE=DATE:${startDay}`,
+        `DTSTART;VALUE=DATE:${firstDay}`,
         `RRULE:${rrule};UNTIL=${chart.year}1231`,
         `SUMMARY:${summary}`,
         `DESCRIPTION:BuildYou Mandala Chart - ${chart.title}`,

@@ -1,14 +1,6 @@
-import { useRef, useState } from 'react';
-import {
-  chartCurrentStreak,
-  chartProgress,
-  completedHabits,
-  exportAppDataJson,
-  formatPercent,
-  parseImportData,
-} from '../domain/goal';
+import { useState } from 'react';
+import { chartCurrentStreak, chartProgress, completedHabits, formatPercent } from '../domain/goal';
 import type { AppData } from '../domain/goal';
-import { downloadTextFile } from '../shared/exportBoard';
 import { t } from '../shared/i18n';
 import { Icon } from '../shared/ui/Icon';
 
@@ -19,7 +11,6 @@ export function OverviewPage({
   onDuplicate,
   onToggleArchive,
   onDelete,
-  onImport,
 }: {
   data: AppData;
   onOpen: (id: string) => void;
@@ -27,37 +18,13 @@ export function OverviewPage({
   onDuplicate: (id: string) => void;
   onToggleArchive: (id: string) => void;
   onDelete: (id: string) => void;
-  onImport: (imported: AppData) => void;
 }) {
   const [showArchived, setShowArchived] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const lang = data.settings.language;
 
   const allEntries = Object.entries(data.charts).reverse();
   const archivedCount = allEntries.filter(([, c]) => c.archived).length;
   const entries = allEntries.filter(([, c]) => (showArchived ? true : !c.archived));
-
-  const handleExport = () => {
-    downloadTextFile(
-      `buildyou-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      exportAppDataJson(data),
-      'application/json',
-    );
-  };
-
-  const handleImportFile = async (file: File | undefined) => {
-    if (!file) return;
-    const text = await file.text();
-    const parsed = parseImportData(text);
-    if (parsed) {
-      onImport(parsed);
-      setNotice(t(lang, 'importSuccess'));
-    } else {
-      setNotice(t(lang, 'importError'));
-    }
-    setTimeout(() => setNotice(null), 3500);
-  };
 
   return (
     <section className="landing page-enter">
@@ -91,28 +58,10 @@ export function OverviewPage({
         </p>
         <div className="hero-cta-row">
           <button className="primary-button" onClick={() => onOpen(data.activeChartId)}>
-            {lang === 'en' ? 'Open active goal' : 'Seçili hedefime git'} <Icon name="arrow" size={20} />
+            {lang === 'en' ? 'Open active goal' : 'Seçili hedefime git'}{' '}
+            <Icon name="arrow" size={20} />
           </button>
         </div>
-        <div className="backup-bar">
-          <button type="button" className="ghost-pill" onClick={handleExport}>
-            <Icon name="download" size={15} /> {t(lang, 'backupExport')}
-          </button>
-          <button type="button" className="ghost-pill" onClick={() => fileRef.current?.click()}>
-            <Icon name="upload" size={15} /> {t(lang, 'backupImport')}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(e) => {
-              void handleImportFile(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </div>
-        {notice && <p className="inline-notice">{notice}</p>}
         <div className="hero-foot">
           <span className="foot-symbol">✳</span>
           <span>
@@ -160,11 +109,7 @@ export function OverviewPage({
                 key={id}
                 className={`chart-list-card ${id === data.activeChartId ? 'is-current' : ''} ${chart.archived ? 'is-archived' : ''}`}
               >
-                <button
-                  type="button"
-                  className="chart-list-row"
-                  onClick={() => onOpen(id)}
-                >
+                <button type="button" className="chart-list-row" onClick={() => onOpen(id)}>
                   <span className="chart-row-icon">
                     <Icon name="grid" size={18} />
                   </span>

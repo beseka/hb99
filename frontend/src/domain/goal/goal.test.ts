@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildChartFromTemplate,
   chartProgress,
+  countInYear,
   computeBadges,
   currentStreak,
   decodeShareChart,
@@ -15,6 +16,7 @@ import {
   longestStreak,
   migrateData,
   paceForecast,
+  todayStatus,
 } from './index';
 
 describe('progress & streak calculations', () => {
@@ -59,6 +61,39 @@ describe('progress & streak calculations', () => {
   });
 });
 
+describe('today scheduling', () => {
+  it('keeps weekly and monthly quotas due until enough separate days are completed', () => {
+    const weekly = { ...emptyHabit(), frequency: 'weekly' as const, frequencyCount: 3,
+      dates: ['2027-01-04', '2027-01-05'] };
+    expect(todayStatus(weekly, '2027-01-06', 2027)).toBe('due');
+    expect(todayStatus({ ...weekly, dates: [...weekly.dates, '2027-01-06'] }, '2027-01-06', 2027)).toBe('done');
+    expect(todayStatus({ ...weekly, dates: [...weekly.dates, '2027-01-06'] }, '2027-01-07', 2027)).toBe('period-complete');
+    expect(todayStatus(weekly, '2027-01-11', 2027)).toBe('due');
+    const monthly = { ...emptyHabit(), frequency: 'monthly' as const, frequencyCount: 2,
+      dates: ['2027-01-04', '2027-01-08'] };
+    expect(todayStatus(monthly, '2027-01-09', 2027)).toBe('period-complete');
+    expect(todayStatus(monthly, '2027-02-01', 2027)).toBe('due');
+  });
+
+  it('supports custom weekdays, intervals and unscheduled total goals', () => {
+    expect(todayStatus({ ...emptyHabit(), customRule: { kind: 'weekdays', weekdays: [1, 3] } }, '2027-01-04', 2027)).toBe('due');
+    expect(todayStatus({ ...emptyHabit(), customRule: { kind: 'weekdays', weekdays: [1, 3] } }, '2027-01-05', 2027)).toBe('not-due');
+    const interval = { ...emptyHabit(), customRule: { kind: 'interval' as const, intervalDays: 2, startDate: '2027-01-04' } };
+    expect(todayStatus(interval, '2027-01-05', 2027)).toBe('not-due');
+    expect(todayStatus(interval, '2027-01-06', 2027)).toBe('due');
+    const total = { ...emptyHabit(), target: 2, dates: ['2026-12-31', '2027-01-04'] };
+    expect(todayStatus(total, '2027-01-05', 2027)).toBe('optional');
+    expect(todayStatus({ ...total, dates: [...total.dates, '2027-01-05'] }, '2027-01-06', 2027)).toBe('period-complete');
+  });
+
+  it('does not count dates outside the chart year', () => {
+    const item = { ...emptyHabit(), target: 2, dates: ['2026-12-31', '2027-01-04'] };
+    expect(todayStatus(item, '2026-12-31', 2027)).toBe('not-due');
+    expect(countInYear(item, 2027)).toBe(1);
+    expect(habitProgress(item, 2027)).toBe(0.5);
+  });
+});
+
 describe('storage migration, share link & ics export', () => {
   it('migrates v1 data to schema v2 cleanly', () => {
     const v1 = {
@@ -81,9 +116,11 @@ describe('storage migration, share link & ics export', () => {
 
   it('generates valid ICS calendar output', () => {
     const chart = buildChartFromTemplate('student-success', 'Öğrenci', 2027);
+    chart.goals[habitId('learning', 0)].frequency = 'daily';
     const ics = generateIcsForChart(chart);
     expect(ics).toContain('BEGIN:VCALENDAR');
     expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain('BEGIN:VTODO');
     expect(ics).toContain('END:VCALENDAR');
   });
 });

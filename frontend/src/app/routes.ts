@@ -1,4 +1,4 @@
-export type View = 'charts' | 'plan' | 'today' | 'review' | 'share';
+export type View = 'charts' | 'plan' | 'today' | 'pomodoro' | 'review' | 'share';
 
 export type RouteInfo = {
   view: View;
@@ -18,6 +18,7 @@ export function routeFromHash(hash = location.hash): RouteInfo {
   }
   if (clean === '/plan') return { view: 'plan' };
   if (clean === '/today') return { view: 'today' };
+  if (clean === '/pomodoro') return { view: 'pomodoro' };
   if (clean === '/review') return { view: 'review' };
   return { view: 'charts' };
 }
