@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+*.log
+test-results/
+.astro/
+.turbo/
+.env
+.env.*
+!.env.example

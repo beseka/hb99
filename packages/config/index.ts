@@ -1,0 +1,23 @@
+export const dashboardPaths = ['/', '/pano', '/bugun', '/analizler'] as const
+export const setupPath = '/kurulum'
+export const accountPaths = [
+  '/giris',
+  '/kayit',
+  '/eposta-dogrula',
+  '/hesap-hazir',
+  '/sifremi-unuttum',
+  '/sifre-baglantisi',
+  '/sifre-sifirla',
+  '/sifre-yenilendi',
+  '/baglanti-suresi-doldu',
+] as const
+
+export function origin(value: string | undefined, production: boolean, site: 'web' | 'app') {
+  const defaults = production
+    ? { web: 'https://mandala.com', app: 'https://app.mandala.com' }
+    : { web: 'http://127.0.0.1:4321', app: 'http://127.0.0.1:5174' }
+  const url = new URL(value || defaults[site])
+  if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search || url.hash)
+    throw new Error('Geçerli bir HTTP(S) site adresi girin.')
+  return url.origin
+}
