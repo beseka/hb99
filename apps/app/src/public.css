@@ -1,0 +1,257 @@
+.auth-content h1 {
+  display: block;
+  font-family: var(--serif);
+  font-size: clamp(66px, 6.2vw, 102px);
+  line-height: 1.035;
+  font-weight: 400;
+  letter-spacing: -0.06em;
+}
+.account-page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  background: #fffefa;
+}
+.account-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 44px;
+  padding: clamp(28px, 3.3vw, 64px) clamp(42px, 5vw, 88px) 34px;
+  min-width: 0;
+}
+.auth-art {
+  background: #f4e5cc url('@mandala/ui/assets/torii.jpg') center / cover no-repeat;
+}
+.auth-content {
+  width: min(100%, 411px);
+  margin: auto;
+}
+.auth-content h1 {
+  font-size: clamp(40px, 3.5vw, 54px);
+  letter-spacing: -0.055em;
+}
+.auth-content h1 span {
+  color: var(--red);
+}
+.auth-content > p {
+  margin-top: 13px;
+  font-size: 15px;
+}
+.auth-content form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 21px;
+  margin-top: 32px;
+}
+.auth-content form label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.auth-content form input:not([type='checkbox']) {
+  height: 48px;
+  border-color: #d9d7d0;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.auth-content form input::placeholder {
+  color: #96948c;
+}
+.auth-content form input:focus-visible {
+  outline: 0;
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px #c9352112;
+}
+.pass {
+  position: relative;
+  min-width: 0;
+}
+.pass > .icon {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  color: var(--muted);
+}
+.auth-content .pass > .icon {
+  bottom: 7px;
+}
+.pass input {
+  padding-right: 45px !important;
+}
+.login-options {
+  margin-top: -4px;
+  font-size: 13px;
+}
+.login-options .toggle {
+  font-size: 13px;
+  font-weight: 450;
+  gap: 7px;
+}
+.login-options .toggle input {
+  width: 15px;
+  height: 15px;
+}
+.auth-content form .public-cta {
+  margin-top: 4px;
+}
+.auth-content a,
+.resend button {
+  font-weight: 590;
+  color: var(--red);
+  font-size: 14px;
+}
+.auth-content a:hover,
+.resend button:hover {
+  text-decoration: underline;
+}
+.auth-content .alternative {
+  text-align: center;
+  margin: 25px auto 0;
+  font-size: 14px;
+}
+.auth-links,
+.resend {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.auth-links svg,
+.back-link svg {
+  width: 15px;
+}
+.auth-content .back-link {
+  display: flex;
+  margin-top: 28px;
+  color: var(--muted);
+}
+.pass-tip {
+  margin-top: -15px;
+  color: var(--muted);
+}
+.prototype {
+  display: block;
+  text-align: center;
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.verify-code {
+  letter-spacing: 0.6em;
+  text-align: center;
+  font-size: 21px !important;
+}
+.mail-glyph {
+  display: grid;
+  place-items: center;
+  color: var(--red);
+  background: var(--light);
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 25px;
+}
+.mail-glyph svg {
+  width: 24px;
+  height: 24px;
+}
+.resend {
+  margin-top: 20px;
+}
+.settings-links,
+.account-menu {
+  border-block: 1px solid var(--line);
+  padding-block: 6px;
+}
+.primary.remove {
+  background: #b6262a;
+  color: #fff;
+}
+@media (max-width: 1120px) {
+  .auth-content h1 {
+    font-size: 38px;
+  }
+}
+@media (max-width: 900px) {
+  .account-page {
+    grid-template-columns: 56% 44%;
+  }
+  .account-left {
+    padding: 35px 35px 22px;
+  }
+  .auth-content h1 {
+    font-size: 36px;
+  }
+}
+@media (max-width: 760px) {
+  .account-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .account-left {
+    padding: 26px 24px;
+    min-height: 100dvh;
+    gap: 32px;
+  }
+  .auth-art {
+    display: none;
+  }
+  .auth-content {
+    padding: 12px 0;
+  }
+  .auth-content .public-cta {
+    font-size: 14px;
+  }
+  .auth-content form {
+    gap: 17px;
+    margin-top: 25px;
+  }
+  .auth-content .login-options a {
+    font-size: 13px;
+  }
+  .auth-content form input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  .auth-content h1 {
+    font-size: 39px;
+  }
+  .pass-tip {
+    margin-top: -10px;
+  }
+}
+@media (max-width: 380px) {
+  .account-left {
+    padding: 22px 17px;
+  }
+}
+@media (max-width: 760px) {
+  .account-left {
+    padding-top: 0;
+    gap: 28px;
+  }
+  .account-left > .wordmark {
+    display: flex;
+    align-self: stretch;
+    justify-content: flex-start;
+    min-height: clamp(92px, 28vw, 135px);
+    padding-left: 24px;
+    margin-inline: -24px;
+    background: var(--warm) url('@mandala/ui/assets/summit.jpg') center 38% / cover no-repeat;
+    border-bottom: 1px solid #28221913;
+  }
+  .account-left > .wordmark img {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 380px) {
+  .account-left > .wordmark {
+    margin-inline: -17px;
+    padding-left: 17px;
+  }
+}

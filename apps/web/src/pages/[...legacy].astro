@@ -1,0 +1,26 @@
+---
+import { accountPaths, dashboardPaths, setupPath } from '@mandala/config'
+import { appUrl } from '../links'
+
+export function getStaticPaths() {
+  const pages = [...dashboardPaths, setupPath].map(path => ({
+    params: { legacy: path === '/' ? 'app' : 'app' + path },
+    props: { path },
+  }))
+  return [...pages, ...accountPaths.map(path => ({params: {legacy: path.slice(1)}, props: {path}}))]
+}
+const target = appUrl + Astro.props.path
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Mandala</title>
+    <script is:inline define:vars={{target}}>
+      location.replace(target + location.search + location.hash)
+    </script>
+    <noscript><meta http-equiv="refresh" content={'0;url=' + target} /></noscript>
+  </head>
+  <body><a href={target}>Mandala’ya git</a></body>
+</html>

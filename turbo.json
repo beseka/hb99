@@ -1,0 +1,26 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"],
+      "env": ["PUBLIC_APP_URL", "VITE_WEB_URL"]
+    },
+    "preview": {
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalDependencies": [
+    "packages/**/package.json",
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "packages/**/*.css",
+    "packages/ui/assets/**"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@mandala/config",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  }
+}
