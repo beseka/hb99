@@ -28,7 +28,13 @@ import {
   branchRatio,
   boardRatio,
   migrate,
+  upgrade,
+  timeline,
+  shortDate,
+  scheduled,
   active,
+  actionRatio,
+  type OldBoard,
   type Board,
   type Cell,
   type Data,
@@ -47,10 +53,10 @@ const currentPage = () =>
     paths.findIndex((path) => path === location.pathname),
   )
 const pages = ['Genel bakış', 'Panom', 'Bugün', 'Analizler']
-const storageKey = 'mandala-v2'
-function legacy() {
+const storageKey = 'mandala-v3'
+function legacy(key = 'mandala-v1') {
   try {
-    return localStorage.getItem('mandala-v1')
+    return localStorage.getItem(key)
   } catch {
     return null
   }
@@ -59,8 +65,10 @@ function read(): Data {
   try {
     const saved = localStorage.getItem(storageKey)
     if (saved) return JSON.parse(saved)
+    const prior = legacy('mandala-v2')
+    if (prior) return upgrade(JSON.parse(prior), dateKey())
     const previous = legacy()
-    if (previous) return migrate(JSON.parse(previous))
+    if (previous) return upgrade(migrate<OldBoard>(JSON.parse(previous)), dateKey())
   } catch {
     /* Unavailable storage is reported below. */
   }
@@ -86,9 +94,15 @@ export default function App() {
   const items = tasks(board ? [board] : [])
   const nextBranch = board?.branches.findIndex((s) => !active(s)) ?? -1
   const branchCount = board?.branches.filter(active).length ?? 0
-  const planned = items.filter((t) => due(t.action, today))
-  const done = planned.filter((t) => t.action.logs.includes(today))
-  const pending = planned.length - done.length
+  const available = items.filter((t) => due(t.action, t.board, today))
+  const planned = available.filter((t) => scheduled(t.action))
+  const quick = planned.length ? planned : available
+  const period = board && timeline(board, today)
+  const expired = board && today > board.end
+  const archives = data.archives ?? []
+  const archived = () => (board && !board.sample ? [board, ...archives] : archives)
+  const done = quick.filter((t) => t.action.logs.includes(today))
+  const pending = planned.filter((t) => !t.action.logs.includes(today)).length
   function close() {
     show(null)
     confirm(false)
@@ -98,6 +112,7 @@ export default function App() {
     const url = setupMode ? setupPath : paths[n]
     if (record && location.pathname !== url) history.pushState(null, '', url)
     setPage(n)
+    notify('')
     close()
     setup(setupMode)
     setFocus(undefined)
@@ -120,9 +135,9 @@ export default function App() {
     close()
   }
   function tick(t: Task, d = today) {
-    if (!canMark(t.action, d, today)) return
+    if (!canMark(t.action, t.board, d, today)) return
     const b = structuredClone(t.board)
-    toggle(b.branches[t.b].actions[t.a], d)
+    toggle(b.branches[t.b].actions[t.a], b, d, today)
     saveBoard(b)
     reportProgress(b, t.b)
   }
@@ -146,7 +161,7 @@ export default function App() {
     notify(
       (branch.name || 'Alt hedef ' + (i + 1)) +
         ' ' +
-        precise(branchRatio(branch)) +
+        precise(branchRatio(branch, b)) +
         ' · ' +
         b.name +
         ' ' +
@@ -273,7 +288,7 @@ export default function App() {
               monday={profile.monday}
               close={() => go(0)}
               create={(b) => {
-                set({ ...data, board: b })
+                set({ ...data, board: b, archives: archived() })
                 go(1)
                 notify('Panon hazır. Düzenlemek için bir kare seç.')
               }}
@@ -292,27 +307,81 @@ export default function App() {
                       <span>.</span>
                     </h1>
                     <p>
-                      {planned.length ? (
+                      {expired ? (
+                        'Hedef süren doldu. Sonuçlarına göz at.'
+                      ) : board && today < board.start ? (
+                        'Hedefin ' + shortDate(board.start) + ' tarihinde başlıyor.'
+                      ) : planned.length ? (
                         pending ? (
                           <>
                             Bugün tamamlanacak <b>{pending} eylemin</b> var.
                           </>
                         ) : (
-                          'Bugünün tüm eylemlerini tamamladın.'
+                          'Bugünün planlı eylemlerini tamamladın.'
                         )
+                      ) : available.length ? (
+                        'Haftalık ve esnek eylemlerine göz at.'
                       ) : board ? (
                         'Bugün için planlanmış eylemin yok.'
                       ) : (
                         'İlk hedefini küçük adımlara böl.'
                       )}
                     </p>
-                    <button className="primary" onClick={() => (personal ? go(2) : start())}>
-                      {personal ? 'Bugüne git' : 'Panonu kur'}
+                    <button
+                      className="primary"
+                      onClick={() => (expired ? manage() : personal ? go(2) : start())}
+                    >
+                      {expired ? 'Hedefi yönet' : personal ? 'Bugüne git' : 'Panonu kur'}
                       <ArrowRight />
                     </button>
                   </section>
-                  {board && (
+                  {archives.length > 0 && (
+                    <button className="text archive-link" onClick={manage}>
+                      Arşivlenmiş panolar ({archives.length}) <ChevronRight />
+                    </button>
+                  )}
+                  {board && period && (
                     <>
+                      {expired && (
+                        <section className="panel goal-result">
+                          <div>
+                            <span className="eyebrow">Dönem sonucu · {shortDate(board.end)}</span>
+                            <h2>
+                              {board.name} · {precise(boardRatio(board))}
+                            </h2>
+                            <p>
+                              {items.reduce(
+                                (n, t) =>
+                                  n +
+                                  t.action.logs.filter((day) => day >= board.start && day <= board.end)
+                                    .length,
+                                0,
+                              )}{' '}
+                              kayıt · {items.filter((t) => actionRatio(t.action, board) === 1).length}{' '}
+                              tamamlanan eylem
+                            </p>
+                          </div>
+                          <div className="flex wrap">
+                            <button className="secondary" onClick={() => show({ kind: 'cell', cell: {} })}>
+                              Süreyi uzat
+                            </button>
+                            {!board.sample && (
+                              <button
+                                className="secondary"
+                                onClick={() => {
+                                  set({ ...data, archives: archived(), board: null })
+                                  notify('Pano arşivlendi')
+                                }}
+                              >
+                                Arşivle
+                              </button>
+                            )}
+                            <button className="primary" onClick={start}>
+                              Yeni hedefe başla
+                            </button>
+                          </div>
+                        </section>
+                      )}
                       <section className="overview panel">
                         <div className="overview-main">
                           <button className="open-card" aria-label="Hedef panosunu aç" onClick={() => go(1)}>
@@ -329,6 +398,28 @@ export default function App() {
                               <strong title={precise(boardRatio(board))}>{percent(boardRatio(board))}</strong>
                             </div>
                             <Progress ratio={boardRatio(board)} />
+                            <div className="time-progress">
+                              <div className="line">
+                                <span>Geçen süre</span>
+                                <strong>{percent(period.elapsed)}</strong>
+                              </div>
+                              <Progress ratio={period.elapsed} />
+                              <button
+                                className="time-label"
+                                onClick={() => show({ kind: 'cell', cell: {} })}
+                                title={shortDate(board.start) + ' – ' + shortDate(board.end)}
+                              >
+                                <CalendarDays /> {period.timing} <ChevronRight />
+                              </button>
+                              {period.pace && (
+                                <span
+                                  className="pace"
+                                  title={'Bugüne kadar beklenen ilerleme · ' + precise(period.expected)}
+                                >
+                                  {period.pace}
+                                </span>
+                              )}
+                            </div>
                             <div className="actions">
                               <button className="secondary" onClick={() => go(1)}>
                                 Panoyu aç <ArrowUpRight />
@@ -353,9 +444,9 @@ export default function App() {
                                   <button key={i} onClick={() => openBlock(i)}>
                                     <div className="line">
                                       <span>{s.name || 'Alt hedef ' + (i + 1)}</span>
-                                      <small>{percent(branchRatio(s))}</small>
+                                      <small>{percent(branchRatio(s, board))}</small>
                                     </div>
-                                    <Progress ratio={branchRatio(s)} />
+                                    <Progress ratio={branchRatio(s, board)} />
                                   </button>
                                 ),
                             )}
@@ -383,18 +474,18 @@ export default function App() {
                         <section className="panel quick">
                           <div className="line">
                             <h2>
-                              Bugünün eylemleri{' '}
+                              {planned.length ? 'Bugünün eylemleri' : 'Haftalık ve esnek'}{' '}
                               <small className="pill">
-                                {done.length}/{planned.length}
+                                {done.length}/{quick.length}
                               </small>
                             </h2>
                             <button className="text" onClick={() => go(2)}>
                               Tümünü gör <ArrowRight />
                             </button>
                           </div>
-                          {planned.length ? (
+                          {quick.length ? (
                             <TaskRows
-                              items={planned.slice(0, 5)}
+                              items={quick.slice(0, 5)}
                               day={today}
                               today={today}
                               tick={tick}
@@ -468,7 +559,7 @@ export default function App() {
           manage={manage}
           close={close}
           save={(p) => {
-            set({ ...data, profile: p })
+            set({ ...data, profile: p, board: board ? { ...board, monday: p.monday } : null })
             close()
             notify('Ayarlar kaydedildi')
           }}
@@ -505,6 +596,23 @@ export default function App() {
               <button onClick={() => download(JSON.stringify(board))}>
                 <Download />
                 Panoyu indir (JSON)
+              </button>
+            )}
+            {archives.map((past) => (
+              <button key={past.id} onClick={() => download(JSON.stringify(past))}>
+                <Download />
+                <span>
+                  Arşiv · {past.name}
+                  <small>
+                    {shortDate(past.end)} · {precise(boardRatio(past))} · JSON indir
+                  </small>
+                </span>
+              </button>
+            ))}
+            {legacy('mandala-v2') && (
+              <button onClick={() => download(legacy('mandala-v2')!)}>
+                <Download />
+                Önceki sürümün yedeğini indir
               </button>
             )}
             {legacy() && (
@@ -588,8 +696,8 @@ export default function App() {
         >
           <h3>1. Merkezden başla</h3>
           <p>
-            Ana hedefini merkezdeki kareye yaz. Örneğin, ilk yarı maratonunu koşmak. Bu hedefe ulaşmana yardım
-            edecek en fazla 8 alt hedef belirle.
+            Ana hedefini merkezdeki kareye yaz ve süresini seç. Örneğin, ilk yarı maratonunu koşmak. Bu hedefe
+            ulaşmana yardım edecek en fazla 8 alt hedef belirle.
           </p>
           <h3>2. Bir alt hedef seç</h3>
           <p>
@@ -598,13 +706,20 @@ export default function App() {
           </p>
           <h3>3. Eylemi planla</h3>
           <p>
-            Örneğin 4 hafta boyunca pazartesi, çarşamba ve cuma günleri koşmak toplam 12 tekrar eder. Tek
-            tarih seçebilir veya süre koymadan farklı günlerde toplam kaç kez yapacağını belirleyebilirsin.
+            Tüm eylemler ana hedefin bitiş tarihini paylaşır. Her gün, belirli günlerde veya haftada seçtiğin
+            kadar tekrar et. Esnek eylemleri bir kez ya da toplam tekrar sayısına ulaşana kadar yap. Sonradan
+            eklediğin eylemler eklendiği günden itibaren sayılır.
           </p>
           <h3>4. Yaptığın günleri işaretle</h3>
           <p>
             Bugün sayfasını veya eylem takvimini kullan. Her gün bir kez sayılır. Alt hedefler bağlı
             eylemlerin, ana hedef de dolu alt hedeflerin ortalamasıyla ilerler.
+          </p>
+          <h3>5. Planını takip et</h3>
+          <p>
+            Tempo, tamamlanan günlere ve kapanan haftalara göre hesaplanır. Toplam tekrarlar döneme eşit
+            dağıtılır. Tek seferlik eylemler için ara tarih yoktur. Süre dolduğunda panonu arşivleyebilir veya
+            süreyi uzatabilirsin.
           </p>
         </Drawer>
       )}

@@ -53,25 +53,32 @@ Tanıtım sayfasındaki örnekte yalnızca alt hedef seçip ilgili eylemleri gö
 
 ## İlk kullanım
 
-- Ana sayfada bir örnek pano bulunur. **Panonu kur** ile sıfırdan veya bir şablonla başla. Bir ana hedef, en az bir alt hedef ve ilk eylemi gir. Son kontrolde onay verene dek mevcut pano değişmez.
+- Ana sayfada bir örnek pano bulunur. **Panonu kur** ile sıfırdan veya bir şablonla başla. Ana hedefi ve süreyi belirle. En az bir alt hedef ve bir eylem gir. Son kontrolde onay verene dek mevcut pano değişmez.
 - Ücretsiz sürümün tek pano sınırı bu tarayıcıdaki uygulama verisine uygulanır. Hesap veya sunucu tarafında kota denetimi yoktur. Ana sayfadaki üç noktadan veya profil ayarlarındaki **Pano yönetimi** bölümünden mevcut panoyu JSON olarak indirebilir, yeniden kurabilir veya silebilirsin.
 - **Panom** sekmesinde bir kareye dokunarak ilgili 3 × 3 bloğa odaklan. Sağ panelden adları, notları ve eylem planlarını düzenle. **Esc** paneli kapatır. İkinci basışta tam panoya dönersin.
 - Üst menüdeki tema düğmesinden Mürekkep, Gece, Lavanta, Orman, Sakura veya Monokrom görünümünü seçebilirsin. Profil ayarları ayrıca fotoğraf, isim, haftanın ilk günü ve hareket tercihlerini içerir. **Ctrl + K** veya **⌘ + K** pano içinde arama yapar.
 
 ## Eylem planları
 
+Dönemi ana hedefte seçin. Başlangıç varsayılan olarak bugündür. 3 ay, 6 ay, 1 yıl, 2 yıl veya özel tarih seçilebilir. İki uç da dahildir. Kurulumda tanımlanan eylemler tüm dönemi, sonra eklenenler en erken eklendikleri günü esas alır. Günde en fazla bir kayıt tutulur.
+
 | Plan | İşleyiş |
 | --- | --- |
-| Tek sefer | Seçilen tarihte yalnızca bir kez işaretlenebilir. |
-| Haftalık program | İlk günden itibaren belirlenen hafta sayısı boyunca seçilen günler sayılır. Örneğin 4 hafta × 3 gün, 12 tekrar eder. Kaçırılan günler süreyi uzatmaz. |
-| Toplam tekrar | Süre sınırı olmadan farklı günlerde birer kez yapılır. Bugün sayfasındaki esnek eylemlerden veya eylem takviminden işaretlenir. |
-| Hedefe kadar tekrar | Yalnızca eski sürümdeki haftalık planlarda görünür. Eski hedef sayısına ulaşılana kadar sürer. |
+| Her gün | Dönemdeki tüm günler |
+| Haftanın belirli günleri | Döneme denk gelen seçili günler |
+| Haftalık tekrar | Haftada 1–7 farklı gün, ilk ve son hafta mevcut gün sayısıyla sınırlı. Haftanın başlangıcı profil ayarına bağlıdır. |
+| Toplam tekrar | Dönem içinde farklı günlerde sabit sayıda tekrar |
+| Tek seferlik | Dönemde bir defa, kullanıcı gününü kendisi belirler |
+
+Süre değişince toplam tekrar ve tek seferlik hedefler sabit kalır. Günlük ve haftalık hedefler yeniden hesaplanır. Geçen süre tamamlanmış günlerin oranıdır. Tempo karşılaştırması günlük planda dünü, haftalık tekrarda kapanmış haftaları, sabit sayıda tekrarda eşit dağılımı temel alır. Tek seferlik işlerin ara tarihi yoktur.
+
+Dönem sonunda Genel bakış ekranında sonuç, uzatma ve arşiv seçenekleri görünür. Kişisel panolar yenisi kurulunca arşive alınır. Arşivden JSON indirilebilir. Tek aktif pano sınırı korunur.
 
 Yalnızca eylemler işaretlenebilir. Ana hedef ve alt hedefler ilerleme özetidir. Her eylemin oranı, plana uyan kayıtların hedef gün sayısına bölünmesiyle bulunur ve %100 ile sınırlanır. Plan dışına çıkan eski kayıtlar geçmişte kalır. Adı olan eylemler alt hedefi, adı veya eylemi olan alt hedefler ana hedefi eşit ağırlıkla etkiler.
 
 ## Yerel veriler
 
-Veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v2` anahtarında tutulur. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. JSON indirme dışa aktarma içindir. Otomatik içe aktarma, sunucu ve cihazlar arası eşitleme yoktur. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
+Veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. JSON indirme dışa aktarma içindir. Otomatik içe aktarma, sunucu ve cihazlar arası eşitleme yoktur. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
 
 ## Doğrulama
 

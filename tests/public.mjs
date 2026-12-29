@@ -69,7 +69,7 @@ try {
     await p.locator('.capture img').evaluate((img) => img.decode())
   }
   await preview('')
-  assert.equal(await p.evaluate(() => localStorage.getItem('mandala-v2')), null)
+  assert.equal(await p.evaluate(() => localStorage.getItem('mandala-v3')), null)
   await click('.benefits .public-cta')
   await check('/kayit')
   await click('.account-left .wordmark')

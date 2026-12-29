@@ -4,8 +4,8 @@ import { themes } from '@mandala/content'
 
 const steps = [
   [
-    'Hedefini parçalarına ayır',
-    'Daha sağlıklı yaşamak istiyorsan bunu merkeze yaz. Hareket, uyku ve beslenme gibi alanları seç. Dilersen hazır bir şablonla başla.',
+    'Hedefini ve süreni belirle',
+    'Ana hedefini yaz ve kendine bir süre ver. Hareket, uyku veya okuma gibi alt hedefler seç. Eylemlerinin hepsi aynı dönemi paylaşır.',
     'setup',
   ],
   [
@@ -67,7 +67,7 @@ export function Walk({ signup }: { signup: string }) {
         <div className="walk-copy">
           <div className="kicker">Nasıl çalışır?</div>
           <h2>
-            Üç adımda <em>planın hazır.</em>
+            Hedeften <em>günlük plana.</em>
           </h2>
           {steps.map(([title, desc], i) => (
             <button key={i} aria-expanded={step === i} onClick={() => show(i)}>
