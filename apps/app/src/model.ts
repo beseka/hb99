@@ -1,6 +1,6 @@
 import type { Appearance } from '@mandala/content'
 export type { Appearance }
-export type Item = { name: string; note: string; logs: string[] }
+export type Item = { id?: string; name: string; note: string; logs: string[]; clientUpdatedAt?: string }
 export type Action = Item & {
   target: number
   weekdays: number[]
@@ -13,9 +13,11 @@ export type Board = Item & { id: string; color: number; icon: number; branches: 
 export type Profile = {
   name: string
   avatar: string
+  avatarPath?: string
   monday: boolean
   motion: boolean
   appearance?: Appearance
+  timezone?: string
 }
 export type Data = { profile: Profile; board: Board | null }
 export function migrate(old: { profile: Profile; boards: Board[] }): Data {

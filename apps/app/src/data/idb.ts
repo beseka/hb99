@@ -1,0 +1,143 @@
+// Lightweight IndexedDB store for per-user offline snapshot and outbox queue.
+// Falls back cleanly to in-memory maps if IndexedDB is unavailable.
+
+const DB_NAME = 'mandala-sync-v1'
+const DB_VERSION = 1
+
+export type OutboxChange = {
+  change_id: string
+  user_id: string
+  entity: 'profile' | 'reminder_settings' | 'board' | 'board_delete' | 'branch' | 'action' | 'log'
+  id?: string
+  client_updated_at: string
+  data: Record<string, unknown>
+}
+
+export type CachedSnapshot = {
+  user_id: string
+  last_sync_at: string | null
+  profile: unknown
+  board: unknown
+  reminder_settings?: {
+    daily_enabled: boolean
+    daily_time: string
+    weekly_summary: boolean
+  }
+}
+
+const memKv = new Map<string, CachedSnapshot>()
+const memOutbox = new Map<string, OutboxChange>()
+
+function openDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(DB_NAME, DB_VERSION)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        if (!db.objectStoreNames.contains('snapshots')) {
+          db.createObjectStore('snapshots', { keyPath: 'user_id' })
+        }
+        if (!db.objectStoreNames.contains('outbox')) {
+          const store = db.createObjectStore('outbox', { keyPath: 'change_id' })
+          store.createIndex('by_user', 'user_id', { unique: false })
+        }
+      }
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+export async function readSnapshot(userId: string): Promise<CachedSnapshot | null> {
+  const db = await openDb()
+  if (!db) return memKv.get(userId) ?? null
+  return new Promise((resolve) => {
+    const tx = db.transaction('snapshots', 'readonly')
+    const req = tx.objectStore('snapshots').get(userId)
+    req.onsuccess = () => resolve((req.result as CachedSnapshot | undefined) ?? null)
+    req.onerror = () => resolve(null)
+  })
+}
+
+export async function writeSnapshot(snapshot: CachedSnapshot): Promise<void> {
+  const db = await openDb()
+  if (!db) {
+    memKv.set(snapshot.user_id, snapshot)
+    return
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction('snapshots', 'readwrite')
+    tx.objectStore('snapshots').put(snapshot)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => resolve()
+  })
+}
+
+export async function enqueueChange(change: OutboxChange): Promise<void> {
+  const db = await openDb()
+  if (!db) {
+    memOutbox.set(change.change_id, change)
+    return
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction('outbox', 'readwrite')
+    tx.objectStore('outbox').put(change)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => resolve()
+  })
+}
+
+export async function listOutbox(userId: string): Promise<OutboxChange[]> {
+  const db = await openDb()
+  if (!db) {
+    return Array.from(memOutbox.values())
+      .filter((c) => c.user_id === userId)
+      .sort((a, b) => a.client_updated_at.localeCompare(b.client_updated_at))
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction('outbox', 'readonly')
+    const idx = tx.objectStore('outbox').index('by_user')
+    const req = idx.getAll(userId)
+    req.onsuccess = () => {
+      const items = (req.result as OutboxChange[]) ?? []
+      items.sort((a, b) => a.client_updated_at.localeCompare(b.client_updated_at))
+      resolve(items)
+    }
+    req.onerror = () => resolve([])
+  })
+}
+
+export async function removeOutboxItems(changeIds: string[]): Promise<void> {
+  if (!changeIds.length) return
+  const db = await openDb()
+  if (!db) {
+    for (const id of changeIds) memOutbox.delete(id)
+    return
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction('outbox', 'readwrite')
+    const store = tx.objectStore('outbox')
+    for (const id of changeIds) store.delete(id)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => resolve()
+  })
+}
+
+export async function clearUserCache(userId: string): Promise<void> {
+  const items = await listOutbox(userId)
+  await removeOutboxItems(items.map((i) => i.change_id))
+  const db = await openDb()
+  if (!db) {
+    memKv.delete(userId)
+    return
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction('snapshots', 'readwrite')
+    tx.objectStore('snapshots').delete(userId)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => resolve()
+  })
+}

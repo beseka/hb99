@@ -74,7 +74,7 @@ export function BoardView({
         </button>
 
         <div className="board-title">
-          <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name}</h2>
+          <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h2>
           <div className="inline-progress">
             <Progress ratio={ratio} />
             {percent(ratio)}
