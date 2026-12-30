@@ -1,3 +1,4 @@
+import { Confirmation } from './Confirmation'
 import { Brand } from '@mandala/ui'
 import { origin, setupPath, type accountPaths } from '@mandala/config'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -144,6 +145,13 @@ function Email({
 
 export function Account({ route }: { route: Route }) {
   const [title, copy, cta, next] = accountPages[route]
+  const [accountTheme] = useState(() => {
+    try {
+      return localStorage.getItem('mandala-auth-theme') || 'ink'
+    } catch {
+      return 'ink'
+    }
+  })
   const login = route === '/giris',
     signup = route === '/kayit',
     verify = route === '/eposta-dogrula',
@@ -307,7 +315,7 @@ export function Account({ route }: { route: Route }) {
   }
 
   return (
-    <main className="app account-page">
+    <main className="app account-page" data-theme={accountTheme}>
       <div className="account-left">
         <Brand href={webUrl} />
         <div className="auth-content">
@@ -324,13 +332,7 @@ export function Account({ route }: { route: Route }) {
           )}
 
           {(login || signup) && hasBackend && (
-            <button
-              type="button"
-              className="secondary"
-              style={{ width: '100%', justifyContent: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}
-              disabled={busy}
-              onClick={google}
-            >
+            <button type="button" className="secondary" disabled={busy} onClick={google}>
               <GoogleIcon />
               Google ile devam et
             </button>
@@ -526,6 +528,7 @@ export function AccountPanel({
   const hasPasswordIdentity = (user?.identities ?? []).some((i) => i.provider === 'email')
 
   function change(n: keyof typeof headings) {
+    setPendingLogout(false)
     set(n)
     setError('')
     setNotice('')
@@ -541,7 +544,8 @@ export function AccountPanel({
   const logout = page === 'logout'
   const danger = page === 'remove'
 
-  async function handleAction() {
+  const [pendingLogout, setPendingLogout] = useState(false)
+  async function handleAction(proceed = false) {
     setError('')
     setNotice('')
 
@@ -559,13 +563,11 @@ export function AccountPanel({
     try {
       if (logout) {
         const pending = await listOutbox(user.id)
-        if (
-          pending.length &&
-          !window.confirm(
-            'Henüz eşitlenmemiş değişikliklerin var. Çıkış yaparsan bu kayıtlar bu cihazda kalacak. Devam et?',
-          )
-        )
+        if (pending.length && !proceed) {
+          setPendingLogout(true)
           return
+        }
+        setPendingLogout(false)
         const err = await signOut('local')
         if (err) {
           setError(err)
@@ -681,11 +683,11 @@ export function AccountPanel({
             <ArrowLeft />
             Geri
           </button>
-          {!security && (
+          {!security && !pendingLogout && (
             <button
               className={'primary' + (danger ? ' remove' : '')}
               disabled={busy || (danger && !confirm)}
-              onClick={handleAction}
+              onClick={() => handleAction()}
             >
               {busy
                 ? 'İşleniyor…'
@@ -790,7 +792,7 @@ export function AccountPanel({
       {page === 'reminders' && (
         <>
           <h3>Günlük plan</h3>
-          <p>Saat dilimi · {timezone}. Profil ayarlarından değiştirebilirsin.</p>
+          <p>Saat dilimi · {timezone}. Tarih ve saat ayarlarından değiştirebilirsin.</p>
           <label className="toggle">
             <input
               type="checkbox"
@@ -815,7 +817,17 @@ export function AccountPanel({
         </>
       )}
 
-      {logout && (
+      {pendingLogout && (
+        <Confirmation
+          logout
+          title="Eşitleme sürüyor"
+          description="Henüz eşitlenmemiş değişikliklerin var. Çıkış yaparsan bu kayıtlar yalnızca bu cihazda kalacak."
+          action="Çıkış yap"
+          onCancel={() => setPendingLogout(false)}
+          onConfirm={() => handleAction(true)}
+        />
+      )}
+      {logout && !pendingLogout && (
         <>
           <h3>
             <LogOut />
@@ -827,7 +839,9 @@ export function AccountPanel({
 
       {danger && (
         <>
-          <p>Hesabın, panon ve tüm ilerleme geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
+          <p role="alert">
+            Hesabın, panon ve tüm ilerleme geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.
+          </p>
           {hasPasswordIdentity ? (
             <Password label="Mevcut şifre" value={currentPassword} onChange={setCurrentPassword} />
           ) : (

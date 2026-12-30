@@ -124,14 +124,12 @@ export function Drawer({
   )
 }
 export function TaskRows({
-  extras,
   items,
   day,
   today,
   tick,
   edit,
 }: {
-  extras?: (t: Task) => ReactNode
   items: Task[]
   day: string
   today: string
@@ -169,7 +167,6 @@ export function TaskRows({
               <small className="tag">{t.branch.name || 'Alt hedef ' + (b + 1)}</small>
               <ChevronRight size={15} />
             </button>
-            {extras?.(t)}
           </div>
         )
       })}

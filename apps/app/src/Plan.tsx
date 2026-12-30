@@ -68,6 +68,7 @@ export function Select({
         onBlur={() => set(-1)}
         onKeyDown={(e) => {
           if (open && e.key === 'Escape') {
+            e.preventDefault()
             e.stopPropagation()
             set(-1)
             return

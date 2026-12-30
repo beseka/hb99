@@ -1,3 +1,30 @@
+/* The viewport scrollbar lives above the themed app container. */
+:root {
+  --theme-accent: #d33427;
+}
+:root:has(.app[data-theme='night']) {
+  --theme-accent: #f0c284;
+  --scroll-track: #10151c;
+  --scroll-hover: #d4ad75;
+}
+:root:has(.app[data-theme='mono']) {
+  --theme-accent: #fff;
+  --scroll-track: #000;
+  --scroll-hover: #bbb;
+}
+:root:has(.app:is([data-theme='night'], [data-theme='mono'])) {
+  color-scheme: dark;
+  background-color: var(--scroll-track);
+}
+:root:has(.app[data-theme='fuji']) {
+  --theme-accent: #7254dd;
+}
+:root:has(.app[data-theme='forest']) {
+  --theme-accent: #247454;
+}
+:root:has(.app[data-theme='sakura']) {
+  --theme-accent: #b3345a;
+}
 .app {
   --paper: #f8f8f6;
   --surface: #fff;
@@ -5,7 +32,7 @@
   --muted: #6e6e6b;
   --line: #e5e4df;
   --soft: #f2f2ef;
-  --primary: #d33427;
+  --primary: var(--theme-accent);
   --on-accent: white;
   --tone: var(--primary);
   --light: color-mix(in srgb, var(--tone) 9%, var(--surface));
@@ -27,7 +54,6 @@
   --muted: #a9b2be;
   --line: #313944;
   --soft: #252d37;
-  --primary: #f0c284;
   --on-accent: #211d18;
   --hero: url('/night-1920.webp');
   --fade: #071326;
@@ -40,7 +66,6 @@
   --muted: #b4b4b4;
   --line: #383838;
   --soft: #262626;
-  --primary: #fff;
   --on-accent: #000;
   --hero: url('/mono-1920.webp');
   --fade: #000;
@@ -97,7 +122,7 @@
 .app[data-theme='mono'] :is(input, textarea)::placeholder {
   color: var(--muted);
 }
-.app[data-theme='mono'] :is(.danger, .warning button) {
+.app[data-theme='mono'] .danger {
   color: var(--ink);
   text-decoration: underline;
 }
@@ -111,7 +136,6 @@
   --muted: #686781;
   --line: #e4e3ee;
   --soft: #f1f1f8;
-  --primary: #7254dd;
   --hero: url('/fuji-1920.webp');
   --fade: #efeaff;
 }
@@ -121,7 +145,6 @@
   --muted: #5e7167;
   --line: #dfe7df;
   --soft: #edf3ec;
-  --primary: #247454;
   --hero: url('/forest-1920.webp');
   --fade: #f2f6e6;
 }
@@ -131,7 +154,6 @@
   --muted: #80666e;
   --line: #eddee3;
   --soft: #f9eff2;
-  --primary: #b3345a;
   --hero: url('/sakura-1920.webp');
   --fade: #ffefed;
 }
@@ -232,11 +254,11 @@ header {
   font-size: 24px;
   font-weight: 690;
   letter-spacing: -0.064em;
-  gap: 9px;
+  gap: 10px;
 }
 .brand svg {
-  width: 38px;
-  height: 38px;
+  width: 37px;
+  height: 37px;
   color: var(--primary);
   stroke-width: 1.65;
 }

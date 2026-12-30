@@ -160,7 +160,7 @@ details p {
 }
 .steps {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
   margin: 14px 0 25px;
 }
@@ -212,7 +212,7 @@ details p {
   aspect-ratio: 1;
   gap: 6px;
 }
-.preview-grid > div {
+.preview-grid > :is(div,button) {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -255,8 +255,7 @@ details p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px;
 }
-.picks button,
-.slot-line button:not(.text) {
+.picks button {
   font-weight: 530;
   font-size: 13px;
   border: 1px solid var(--line);
@@ -264,14 +263,12 @@ details p {
   min-height: 47px;
   padding: 9px;
 }
-.picks button[aria-pressed='true'],
-.slot-line button[aria-pressed='true'] {
+.picks button[aria-pressed='true'] {
   background: var(--light);
   border-color: var(--primary);
   color: var(--primary);
 }
-.picks svg,
-.slot-line svg {
+.picks svg {
   width: 16px;
 }
 .subinputs label {
@@ -283,19 +280,6 @@ details p {
 }
 .subinputs input {
   color: var(--ink);
-}
-.slot-line {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.slot-line button:not(.text) {
-  min-height: 32px;
-  width: 32px;
-  padding: 3px;
-}
-.slot-line .text {
-  margin-left: 6px;
 }
 .step-actions {
   margin-top: auto;

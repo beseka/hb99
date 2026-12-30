@@ -1,6 +1,17 @@
-import { useState } from 'react'
-import { blank, validDate, validPeriod, validPlan, tasks, shortDate, type Board, type Item } from './model'
-import { download } from './Setup'
+import { useState, useEffect, useRef } from 'react'
+import {
+  boardRatio,
+  percent,
+  blank,
+  validDate,
+  validPeriod,
+  validPlan,
+  tasks,
+  shortDate,
+  type Board,
+  type Item,
+} from './model'
+import { download } from './download'
 
 function parseBackup(value: unknown) {
   const src = value as Board
@@ -61,6 +72,10 @@ function parseBackup(value: unknown) {
 export function Backup({ restore, archives }: { restore: (b: Board) => void; archives: Board[] }) {
   const [preview, show] = useState<Board>()
   const [error, report] = useState('')
+  const previewRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (preview) previewRef.current?.scrollIntoView({ block: 'start' })
+  }, [preview])
   function inspect(value: unknown) {
     try {
       show(parseBackup(value))
@@ -71,7 +86,7 @@ export function Backup({ restore, archives }: { restore: (b: Board) => void; arc
     }
   }
   return (
-    <div className="review">
+    <div className="review backup">
       <label>
         JSON yedeği yükle
         <input
@@ -94,10 +109,11 @@ export function Backup({ restore, archives }: { restore: (b: Board) => void; arc
           }}
         />
       </label>
+      {!!archives.length && <h4>Arşivler ({archives.length})</h4>}
       {archives.map((past) => (
         <details key={past.id}>
           <summary>
-            {past.name} · {shortDate(past.end)}
+            {past.name} · {shortDate(past.end)} · {percent(boardRatio(past))}
           </summary>
           <button className="text" onClick={() => inspect(past)}>
             Arşivi incele
@@ -109,7 +125,7 @@ export function Backup({ restore, archives }: { restore: (b: Board) => void; arc
       ))}
       {error && <p role="alert">{error}</p>}
       {preview && (
-        <div>
+        <div ref={previewRef} className="backup-detail">
           <h3>{preview.name}</h3>
           <p>
             {shortDate(preview.start)} – {shortDate(preview.end)} · {tasks([preview]).length} eylem

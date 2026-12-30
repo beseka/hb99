@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    location.assign('/giris')
+    location.assign(pending?.kind === 'create_board' ? '/kayit' : '/giris')
   }
 
   async function signOut(scope: 'local' | 'others' | 'global' = 'local') {

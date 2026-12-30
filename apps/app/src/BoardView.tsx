@@ -1,3 +1,4 @@
+import { Confirmation } from './Confirmation'
 import { useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -6,6 +7,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
+  ImageDown,
+  Printer,
+  Ellipsis,
   Minimize2,
   Plus,
   Trash2,
@@ -41,12 +45,11 @@ import {
   type Board,
 } from './model'
 import { preferences } from './Preferences'
-import { BoardList, exportBoard } from './BoardTools'
+import { exportBoard } from './BoardTools'
 import { Progress, Drawer } from './ui'
 import { Plan, GoalPeriod } from './Plan'
 
 export function BoardView({
-  save,
   board,
   open,
   focus,
@@ -57,7 +60,6 @@ export function BoardView({
   editing,
   onUseTemplate,
 }: {
-  save?: (b: Board) => void
   board: Board
   open: (c: Cell) => void
   focus?: number
@@ -75,6 +77,32 @@ export function BoardView({
   const compact = view === '3×3' && focus === undefined
   const branch = focus === undefined ? null : board.branches[focus]
   const ratio = branch ? branchRatio(branch, board) : boardRatio(board)
+  const controls = (
+    <>
+      <div className="view-switch" role="group" aria-label="Pano görünümü">
+        {['3×3', '9×9'].map((mode) => (
+          <button
+            key={mode}
+            aria-pressed={view === mode}
+            onClick={() => {
+              switchView(mode)
+              setFocus()
+            }}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+      <button className="icon" title="PNG indir" aria-label="PNG indir" onClick={() => exportBoard(board)}>
+        <ImageDown />
+        <span>PNG indir</span>
+      </button>
+      <button className="icon" title="Yazdır / PDF" aria-label="Yazdır / PDF" onClick={() => window.print()}>
+        <Printer />
+        <span>Yazdır / PDF</span>
+      </button>
+    </>
+  )
   const origin = focus === undefined ? 4 : cells.indexOf(focus)
   return (
     <section className={'board-page' + (full ? ' full' : '') + (onUseTemplate ? ' sample-page' : '')}>
@@ -82,12 +110,18 @@ export function BoardView({
         <button
           className="icon"
           onClick={() => (branch ? setFocus() : full ? toggleFull() : home())}
+          title={branch ? 'Tüm panoya dön' : 'Geri'}
           aria-label="Geri"
         >
           <ArrowLeft />
         </button>
 
         <div className="board-title">
+          {branch && (
+            <button className="text board-crumb" onClick={() => setFocus()}>
+              Tüm pano <ChevronRight />
+            </button>
+          )}
           {onUseTemplate && <span className="eyebrow">Örnek pano</span>}
           <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h2>
           <div className="inline-progress">
@@ -100,6 +134,21 @@ export function BoardView({
             Tüm pano
           </button>
         )}
+        <div className="board-tools">
+          <button className="icon tools-toggle" aria-label="Pano araçları" popoverTarget="mobile-tools">
+            <Ellipsis />
+          </button>
+          <div className="desktop-tools">{controls}</div>
+          <div
+            id="mobile-tools"
+            popover="auto"
+            onClick={(e) => {
+              if ((e.target as Element).closest('button')) e.currentTarget.hidePopover()
+            }}
+          >
+            {controls}
+          </div>
+        </div>
         {onUseTemplate ? (
           <button className="primary apply-template" onClick={onUseTemplate}>
             Şablonu kullan <ArrowUpRight />
@@ -123,128 +172,108 @@ export function BoardView({
           {full ? <Minimize2 /> : <Maximize2 />}
         </button>
       </div>
-      <div className="view-switch" role="group" aria-label="Pano görünümü">
-        {['3×3', '9×9', 'Liste'].map((mode) => (
-          <button
-            key={mode}
-            aria-pressed={view === mode}
-            onClick={() => {
-              switchView(mode)
-              setFocus()
-            }}
-          >
-            {mode}
-          </button>
-        ))}
-        <button onClick={() => exportBoard(board)}>PNG</button>
-        <button onClick={() => window.print()}>Yazdır / PDF</button>
-      </div>
-      {view === 'Liste' ? (
-        <BoardList board={board} open={open} save={save} />
-      ) : (
-        <div className="canvas-wrap">
-          <div
-            className={'matrix' + (branch || compact ? ' focused' : '')}
-            onKeyDown={(e) => {
-              const side = compact || branch ? 3 : 9
-              const delta = (
-                { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -side, ArrowDown: side } as Record<string, number>
-              )[e.key]
-              if (!delta) return
-              e.preventDefault()
-              const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.cell'))
-              const pos = (i: number) =>
-                side === 3
-                  ? i
-                  : Math.floor(i / 27) * 27 +
-                    (Math.floor(i / 3) % 3) * 9 +
-                    (Math.floor(i / 9) % 3) * 3 +
-                    (i % 3)
-              const at = pos(buttons.indexOf(e.target as HTMLButtonElement))
-              const next = at + delta
-              if (
-                next >= 0 &&
-                next < buttons.length &&
-                (Math.abs(delta) > 1 || Math.floor(next / side) === Math.floor(at / side))
-              )
-                buttons[pos(next)].focus()
-            }}
-            key={origin}
-            style={{
-              transformOrigin:
-                ((origin % 3) * 100) / 3 + 16.66 + '% ' + ((Math.floor(origin / 3) * 100) / 3 + 16.66) + '%',
-            }}
-          >
-            {(compact ? [-1] : focus === undefined ? cells : [focus]).map((block) => (
-              <div className={'block' + (block === -1 ? ' core' : '')} key={block}>
-                {cells.map((slot) => {
-                  const b = block < 0 ? slot : block
-                  const goal = b < 0,
-                    sub = !goal && (slot < 0 || block < 0)
-                  const cell = goal ? {} : sub ? { b } : { b, a: slot }
-                  const value = getCell(board, cell)
-                  const action = value as Action
+      <div className="canvas-wrap">
+        <div
+          className={'matrix' + (branch || compact ? ' focused' : '')}
+          onKeyDown={(e) => {
+            const side = compact || branch ? 3 : 9
+            const delta = (
+              { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -side, ArrowDown: side } as Record<string, number>
+            )[e.key]
+            if (!delta) return
+            e.preventDefault()
+            const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.cell'))
+            const pos = (i: number) =>
+              side === 3
+                ? i
+                : Math.floor(i / 27) * 27 +
+                  (Math.floor(i / 3) % 3) * 9 +
+                  (Math.floor(i / 9) % 3) * 3 +
+                  (i % 3)
+            const at = pos(buttons.indexOf(e.target as HTMLButtonElement))
+            const next = at + delta
+            if (
+              next >= 0 &&
+              next < buttons.length &&
+              (Math.abs(delta) > 1 || Math.floor(next / side) === Math.floor(at / side))
+            )
+              buttons[pos(next)].focus()
+          }}
+          key={origin}
+          style={{
+            transformOrigin:
+              ((origin % 3) * 100) / 3 + 16.66 + '% ' + ((Math.floor(origin / 3) * 100) / 3 + 16.66) + '%',
+          }}
+        >
+          {(compact ? [-1] : focus === undefined ? cells : [focus]).map((block) => (
+            <div className={'block' + (block === -1 ? ' core' : '')} key={block}>
+              {cells.map((slot) => {
+                const b = block < 0 ? slot : block
+                const goal = b < 0,
+                  sub = !goal && (slot < 0 || block < 0)
+                const cell = goal ? {} : sub ? { b } : { b, a: slot }
+                const value = getCell(board, cell)
+                const action = value as Action
 
-                  const ratio = goal
-                    ? boardRatio(board)
-                    : sub
-                      ? branchRatio(board.branches[b], board)
-                      : actionRatio(action, board)
-                  const done = !sub && !goal && ratio >= 1
-                  const title =
-                    label(value) || (goal ? 'Ana hedef' : sub ? 'Alt hedef ' + (b + 1) : 'Eylem ekle')
-                  return (
-                    <button
-                      key={slot}
-                      title={title + ' · ' + precise(ratio)}
-                      aria-label={title}
-                      aria-description={
-                        precise(ratio) +
-                        ' · ' +
-                        (goal
-                          ? 'Ana hedef'
-                          : sub
-                            ? 'Alt hedef ' + (b + 1)
-                            : 'Eylem ' + (slot + 1) + ' · ' + board.branches[b].name)
+                const ratio = goal
+                  ? boardRatio(board)
+                  : sub
+                    ? branchRatio(board.branches[b], board)
+                    : actionRatio(action, board)
+                const done = !sub && !goal && ratio >= 1
+                const title =
+                  label(value) || (goal ? 'Ana hedef' : sub ? 'Alt hedef ' + (b + 1) : 'Eylem ekle')
+                return (
+                  <button
+                    key={slot}
+                    title={title + ' · ' + precise(ratio)}
+                    aria-label={title}
+                    aria-description={
+                      precise(ratio) +
+                      ' · ' +
+                      (goal
+                        ? 'Ana hedef'
+                        : sub
+                          ? 'Alt hedef ' + (b + 1)
+                          : 'Eylem ' + (slot + 1) + ' · ' + board.branches[b].name)
+                    }
+                    aria-current={(editing && getCell(board, editing) === value) || undefined}
+                    style={{ '--depth': ratio } as CSSProperties}
+                    className={
+                      'cell ' +
+                      (goal ? 'goal' : sub ? 'sub' : 'action') +
+                      (done ? ' finished' : '') +
+                      (!label(value) ? ' empty' : '')
+                    }
+                    onClick={() => {
+                      if (sub && !branch && active(board.branches[b])) {
+                        setFocus(b)
+                        return
                       }
-                      aria-current={(editing && getCell(board, editing) === value) || undefined}
-                      style={{ '--depth': ratio } as CSSProperties}
-                      className={
-                        'cell ' +
-                        (goal ? 'goal' : sub ? 'sub' : 'action') +
-                        (done ? ' finished' : '') +
-                        (!label(value) ? ' empty' : '')
+                      if (onUseTemplate && sub) {
+                        setFocus(undefined)
+                        return
                       }
-                      onClick={() => {
-                        if (compact && sub && label(value)) {
-                          setFocus(b)
-                          return
-                        }
-                        if (onUseTemplate && sub) {
-                          setFocus(branch ? undefined : b)
-                          return
-                        }
-                        if (b >= 0) setFocus(b)
-                        open(cell)
-                      }}
-                    >
-                      {label(value) || sub ? <span>{title}</span> : <Plus />}
-                      {(sub || goal || (branch && label(value))) && <small>{percent(ratio)}</small>}
-                      {branch && !sub && label(value) && (
-                        <small>
-                          {completions(action, board)} / {target(action, board)} gün
-                        </small>
-                      )}
-                      {done && <Check className="check-mark" />}
-                      {sub && !branch && <ArrowUpRight className="zoom-mark" />}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
+                      if (b >= 0) setFocus(b)
+                      open(cell)
+                    }}
+                  >
+                    {label(value) || sub ? <span>{title}</span> : <Plus />}
+                    {(sub || goal || (branch && label(value))) && <small>{percent(ratio)}</small>}
+                    {branch && !sub && label(value) && (
+                      <small>
+                        {completions(action, board)} / {target(action, board)} {unit(action)}
+                      </small>
+                    )}
+                    {done && <Check className="check-mark" />}
+                    {sub && !branch && <ArrowUpRight className="zoom-mark" />}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
-      )}
+      </div>
       <div className="legend">
         <span>
           <i />
@@ -343,7 +372,11 @@ function Calendar({
   )
 }
 
+function unit(action: Action) {
+  return ['once', 'count'].includes(action.mode) ? 'tekrar' : 'gün'
+}
 export function CellEditor({
+  navigate,
   board,
   cell,
   today,
@@ -356,6 +389,7 @@ export function CellEditor({
   today: string
   monday: boolean
   close: () => void
+  navigate: (c: Cell) => void
   save: (b: Board) => void
 }) {
   const [draft, set] = useState(() => {
@@ -364,6 +398,14 @@ export function CellEditor({
       Object.assign(copy.branches[cell.b].actions[cell.a], emptyAction(today))
     return copy
   })
+  const [original] = useState(() => JSON.stringify(draft))
+  const dirty = original !== JSON.stringify(draft)
+  const [leaving, leave] = useState<{ target?: Cell }>()
+  function transition(target?: Cell) {
+    if (dirty) leave({ target })
+    else if (target) navigate(target)
+    else close()
+  }
   const [deleting, ask] = useState(false)
   const refresh = () => set({ ...draft })
   const value = getCell(draft, cell)
@@ -384,7 +426,7 @@ export function CellEditor({
   return (
     <Drawer
       title={heading}
-      close={close}
+      close={() => transition()}
       footer={
         <>
           {!goal && label(getCell(board, cell)) && (
@@ -401,21 +443,45 @@ export function CellEditor({
         </>
       }
     >
+      {leaving && (
+        <Confirmation
+          title="Değişiklikler kaydedilmedi"
+          description="Çıkarsan bu karede yaptığın düzenlemeler ve takvim işaretleri kaybolacak."
+          action="Kaydetmeden çık"
+          onCancel={() => leave(undefined)}
+          onConfirm={() => (leaving.target ? navigate(leaving.target) : close())}
+        />
+      )}
       {deleting && (
-        <div className="warning">
-          {action
-            ? 'Eylem ve tüm kayıtları silinsin mi?'
-            : 'Alt hedef adı ve notu silinsin mi? Eylemler korunur.'}
-          <button className="danger" onClick={clear}>
-            Evet, temizle
-          </button>
-        </div>
+        <Confirmation
+          title={action ? 'Eylem silinsin mi?' : 'Alt hedef temizlensin mi?'}
+          description={
+            action
+              ? 'Eylem ve tüm tamamlanma kayıtları silinecek.'
+              : 'Alt hedefin adı ve notu silinecek. Bağlı eylemler korunacak.'
+          }
+          action={action ? 'Eylemi sil' : 'Alt hedefi temizle'}
+          onCancel={() => ask(false)}
+          onConfirm={clear}
+        />
       )}
       {!goal && (
         <div className="path">
           {board.name}
           {action && <> / {label(parent!) || 'Alt hedef ' + (cell.b! + 1)}</>}
         </div>
+      )}
+      {action && !dirty && !invalid && canMark(action, draft, today, today) && (
+        <button
+          className="secondary mark-today"
+          onClick={() => {
+            toggle(action, draft, today, today)
+            save(draft)
+          }}
+        >
+          <CalendarCheck2 />
+          {action.logs.includes(today) ? 'Bugünkü işareti kaldır' : 'Bugünü tamamla'}
+        </button>
       )}
       <label>
         {heading} adı
@@ -429,6 +495,9 @@ export function CellEditor({
           placeholder={action ? 'Örn. 10 sayfa kitap oku' : 'Hedefini yaz'}
         />
       </label>
+      {!label(value) && (
+        <small className="step-reason">Kaydetmek için {heading.toLocaleLowerCase('tr')} adını yaz.</small>
+      )}
       {goal && (
         <>
           <GoalPeriod period={draft} change={(dates) => set({ ...draft, ...dates })} />
@@ -446,7 +515,9 @@ export function CellEditor({
       <div className="ratio">
         <div className="line">
           <span>
-            {action ? completions(action, draft) + ' / ' + target(action, draft) + ' gün' : 'Genel ilerleme'}
+            {action
+              ? completions(action, draft) + ' / ' + target(action, draft) + ' ' + unit(action)
+              : 'Genel ilerleme'}
           </span>
           <strong>{percent(ratio)}</strong>
         </div>
@@ -479,19 +550,24 @@ export function CellEditor({
               : 'Bu alt hedef, bağlı eylemlerini tamamladıkça ilerler. Eylem eklemek için bloktaki boş bir kareyi seç.'}
           </p>
           {parent
-            ? parent.actions.filter(label).map((a, i) => (
-                <div className="line" key={i}>
-                  <span>{a.name}</span>
-                  {percent(actionRatio(a, draft))}
-                </div>
-              ))
+            ? parent.actions.map(
+                (a, i) =>
+                  label(a) && (
+                    <button className="line" key={i} onClick={() => transition({ b: cell.b, a: i })}>
+                      <span>{a.name}</span>
+                      {percent(actionRatio(a, draft))}
+                      <ChevronRight />
+                    </button>
+                  ),
+              )
             : draft.branches.map(
                 (b, i) =>
                   active(b) && (
-                    <div className="line" key={i}>
+                    <button className="line" key={i} onClick={() => transition({ b: i })}>
                       <span>{b.name || 'Alt hedef ' + (i + 1)}</span>
                       {percent(branchRatio(b, draft))}
-                    </div>
+                      <ChevronRight />
+                    </button>
                   ),
               )}
         </div>

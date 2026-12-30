@@ -101,6 +101,6 @@ Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içind
 
 ## Cihaz tercihleri
 
-Kurulum taslakları, görünüm ayarları, günlük notlar, görev sıralaması ve tarayıcı hatırlatma saatleri kullanılan tarayıcıda saklanır. Tarayıcı bildirimleri için sayfanın açık olması ve kullanıcının izin vermesi gerekir. E-posta hatırlatmalarının sunucu kurulumu ayrıdır. Çevrimdışı başlangıç için üretim sürümünün ilk açılışında bağlantı gerekir.
+Kurulum taslakları, görünüm ayarları ve günlük notlar kullanılan tarayıcıda saklanır. E-posta hatırlatmalarının sunucu kurulumu ayrıdır. Çevrimdışı başlangıç için üretim sürümünün ilk açılışında bağlantı gerekir.
 
 Tanıtım sitesinde `PUBLIC_WEB_URL` paylaşım ve site haritası adresini, `PUBLIC_SUPPORT_EMAIL` isteğe bağlı destek bağlantısını, `PUBLIC_OPERATOR_NAME` site işletmecisinin görüntülenen adını belirler.

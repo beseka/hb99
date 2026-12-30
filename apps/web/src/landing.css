@@ -344,20 +344,20 @@ html {
 .look-options i {
   width: 13px;
   height: 13px;
-  background: #cf3829;
+  background: #d33427;
   border-radius: 50%;
 }
 .look-options button:nth-child(2) i {
-  background: #192331;
+  background: #f0c284;
 }
 .look-options button:nth-child(3) i {
-  background: #886ce4;
+  background: #7254dd;
 }
 .look-options button:nth-child(4) i {
-  background: #227455;
+  background: #247454;
 }
 .look-options button:nth-child(5) i {
-  background: #b5466d;
+  background: #b3345a;
 }
 .look-options button:nth-child(6) i {
   background: linear-gradient(135deg, #111 50%, white 50%);
@@ -832,3 +832,5 @@ html {
     gap: 10px;
   }
 }
+
+@media (max-width: 1140px) { .links .example-link { display:none; } }

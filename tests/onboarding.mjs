@@ -103,7 +103,6 @@ try {
   }
   const finishSetup = async () => {
     await start.click()
-    await next()
     await page.locator('.picks button').nth(1).click()
     for (let i = 0; i < 4; i++) await next()
   }
@@ -155,11 +154,49 @@ try {
     await button('Giriş yap').waitFor()
   }
   await leaveTestSession()
+  await start.click()
+  await button('Sıfırdan başla').click()
+  await next()
+  await page.locator('.step input').first().fill('Yeni rutinler')
+  await next()
+  await page.getByLabel('Alt hedef 1', { exact: true }).fill('Okuma')
+  await page.getByLabel('Alt hedef 3', { exact: true }).fill('Spor')
+  await next()
+  const actionName = page.getByLabel('Eylem adı', { exact: true })
+  const nextBranch = button('Sonraki alt hedef')
+  const nextSquare = button('Sonraki boş kare')
+  await actionName.fill('Kitap seç')
+  await nextSquare.click()
+  for (let i = 2; i <= 8; i++) {
+    await actionName.fill('Okuma ' + i)
+    if (i < 8) await actionName.press('Enter')
+  }
+  assert.equal(await nextSquare.count(), 0)
+  await nextBranch.click()
+  assert.equal(await page.locator('.preview-grid .center').textContent(), 'Spor')
+  assert.equal(await actionName.evaluate((input) => input === document.activeElement), true)
+  await actionName.fill('Yürüyüş')
+  await page.getByRole('combobox', { name: 'Alt hedef' }).click()
+  await page.getByRole('option', { name: /Okuma/ }).click()
+  assert.equal(await actionName.inputValue(), 'Kitap seç')
+  await actionName.press('Enter')
+  assert.equal(await page.locator('.preview-grid .center').textContent(), 'Spor')
+  assert.equal(await actionName.inputValue(), '')
+  for (let i = 2; i <= 8; i++) {
+    await actionName.fill('Spor ' + i)
+    await actionName.press('Enter')
+  }
+  assert.equal(await nextBranch.count(), 0)
+  assert.equal(await nextSquare.count(), 0)
+  assert.equal(await actionName.inputValue(), 'Spor 8')
+  await next()
+  await page.locator('.review p').filter({ hasText: '2 alt hedef · 16 eylem' }).waitFor()
+  await leaveTestSession()
   await finishSetup()
   assert.equal(await page.locator('.replacing').count(), 0)
   assert.equal(creates, 0)
   await button('Kaydet ve devam et').click()
-  await page.locator('a[href="/kayit"]').click()
+  await page.waitForURL(url + 'kayit')
   await button('Ücretsiz kayıt ol').click()
   await page.getByRole('alert').filter({ hasText: 'Adını' }).waitFor()
   await page.getByPlaceholder('Adın ve soyadın').fill('Deniz Örnek')
@@ -174,9 +211,12 @@ try {
   await page.locator('.core .sub').first().click()
   await button('20 sayfa kitap oku').waitFor()
   await button('Geri').click()
-  await button('Liste').click()
-  await page.locator('.board-list summary').first().click()
-  await page.locator('.board-list button').filter({ hasText: '20 sayfa kitap oku' }).waitFor()
+  await page.goto(url + 'kurulum?tema=night')
+  await page.waitForURL(url + 'pano')
+  await page.locator('.board-title').waitFor()
+  assert.equal(await page.locator('.setup').count(), 0)
+  assert.equal(creates, 1)
+  if (await page.locator('.tools-toggle').isVisible()) await button('Pano araçları').click()
   await button('3×3').click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: 'test-results/updated-board.png' })
@@ -187,32 +227,11 @@ try {
   const flexible = page.locator('details.daily').filter({ hasText: 'Esnek eylemler' })
   assert.equal(await flexible.evaluate((d) => d.open), false)
   await flexible.locator('summary').first().click()
-  await flexible.locator('details summary').first().click()
-  await button('Kitap seç için planlama').click()
-  await page.getByText('Saat ve hatırlatma', { exact: true }).click()
-  await page.evaluate(() => {
-    window.testNotices = []
-    window.Notification = class {
-      static permission = 'granted'
-      static async requestPermission() {
-        return 'granted'
-      }
-      constructor(title, options) {
-        window.testNotices.push(options.body)
-      }
-    }
-  })
-  await button('Bildirimleri aç ve test et').click()
-  assert.deepEqual(await page.evaluate(() => window.testNotices), ['Hatırlatıcılar açık.'])
-  await page.getByLabel('Yerel saat').fill(await page.evaluate(() => new Date().toTimeString().slice(0, 5)))
-  await page.waitForFunction(() => window.testNotices.includes('Kitap seç'))
-  const calendar = page.waitForEvent('download')
-  await button('Takvime aktar (.ics)').click()
-  assert.match((await calendar).suggestedFilename(), /\.ics$/)
-  await button('Günün planına ekle').click()
-  assert.equal(await page.locator('.daily').first().locator('.task-row').count(), 4)
-  await button('Kitap seç için planlama').click()
-  await button('Ertesi güne ertele').click()
+  assert.equal(await flexible.locator('details').count(), 0)
+  assert.equal(await page.locator('.day-options').count(), 0)
+  await flexible.locator('.task-link').first().click()
+  await page.locator('.drawer input').first().waitFor()
+  await button('Vazgeç').click()
   assert.equal(await page.locator('.daily').first().locator('.task-row').count(), 3)
   await page.getByText('Günün notu', { exact: true }).click()
   await page.getByLabel('Günün notu').fill('Deneme')

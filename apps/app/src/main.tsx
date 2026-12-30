@@ -27,10 +27,13 @@ createRoot(document.getElementById('root')!).render(
     ) : [...dashboardPaths, setupPath].some((p) => p === path) ? (
       <App />
     ) : (
-      <main className="app empty-state">
+      <main className="app not-found">
+        <img src="/mark.svg" alt="Mandala" height={48} width={48} />
         <h1>404 · Sayfa bulunamadı</h1>
         <p>Bu bağlantı değişmiş olabilir.</p>
-        <a href="/">Mandala’ya dön</a>
+        <a className="primary" href="/">
+          Mandala’ya dön
+        </a>
       </main>
     )}
   </AuthProvider>,

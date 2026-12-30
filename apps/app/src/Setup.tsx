@@ -1,3 +1,4 @@
+import { Confirmation } from './Confirmation'
 import { useState, useRef, useEffect } from 'react'
 import { ArrowRight, ArrowLeft, Check, Plus, X, Download } from 'lucide-react'
 import {
@@ -13,28 +14,24 @@ import {
   type Board,
   type Action,
 } from './model'
-import { templates, fromTemplate, starters, starterBoard } from './templates'
+import { templates, fromTemplate } from './templates'
 import { Plan, Select, summary, GoalPeriod } from './Plan'
 
-export function download(value: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([value], { type: 'application/json' }))
-  link.download = 'mandala-yedek.json'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 2000)
-}
-const steps = ['Yöntem', 'Şablon', 'Ana hedef', 'Alt hedefler', 'Eylem planı', 'Son kontrol']
+import { download } from './download'
+
+// Keep the original step numbers so existing drafts can resume.
+const steps = ['', 'Şablon', 'Ana hedef', 'Alt hedefler', 'Eylem planı', 'Son kontrol']
 const intro = [
-  ['Mandala nasıl çalışır?', 'Büyük bir hedefi her gün uygulayabileceğin küçük adımlara böl.'],
+  [],
   ['Nasıl başlamak istersin?', 'Boş bir pano seç veya hazır bir şablonu kendi hedeflerine göre düzenle.'],
   ['Neyi başarmak istiyorsun?', 'Ölçülebilir bir hedef yaz ve ona ne kadar zaman ayıracağını belirle.'],
   [
     'Hedefini parçalara ayır',
-    'Ana hedefine ulaşmanı sağlayacak en fazla 8 alan yaz. Bir tanesiyle başlaman yeterli.',
+    'Ana hedefine ulaşmanı sağlayacak en fazla 8 alt hedef yaz. Bir tanesiyle başlaman yeterli.',
   ],
   [
     'İlk adımını planla',
-    'Bir alt hedef seç ve ölçülebilir bir eylem yaz. Her alt hedefe 8 eylem bağlayabilirsin.',
+    'Bir alt hedef seç. Eylem eklemek veya düzenlemek için çevresindeki karelere dokun.',
   ],
   [
     'Panon hazır',
@@ -48,7 +45,15 @@ export function discardDraft(key: string) {
     /* Storage unavailable */
   }
 }
-type Saved = { draft: Board; step: number; template: number; b: number; a: number }
+type Saved = {
+  draft: Board
+  step: number
+  template: number
+  b: number
+  a: number
+  reached?: number
+  variants?: Record<number, Board>
+}
 function readDraft(key: string): Saved | null {
   try {
     const data = JSON.parse(localStorage.getItem(key) || 'null') as Saved | null
@@ -58,9 +63,9 @@ function readDraft(key: string): Saved | null {
       data.draft.branches.every((s) => s.actions.length === 8) &&
       slots.includes(data.b) &&
       slots.includes(data.a) &&
-      steps[data.step]
+      (data.step === 0 || steps[data.step])
     )
-      return data
+      return { ...data, step: Math.max(1, data.step) }
   } catch {
     /* A damaged draft must not block setup */
   }
@@ -76,6 +81,7 @@ export default function Setup({
   initialTemplate,
   today,
   monday,
+  onDiscardDraft,
   close,
   create,
 }: {
@@ -87,6 +93,7 @@ export default function Setup({
   initialTemplate: number
   today: string
   monday: boolean
+  onDiscardDraft?: () => void
   close: () => void
   create: (board: Board) => void
 }) {
@@ -95,9 +102,11 @@ export default function Setup({
     if (initialDraft && saved?.draft.id !== initialDraft.id) return null
     return saved
   })
+  const [discarding, setDiscarding] = useState(false)
   const [dirty, mark] = useState(!!initialDraft)
   const [storageFailure, warn] = useState(false)
-  const [step, move] = useState(initialDraft ? 5 : initialTemplate >= 0 ? 2 : 0)
+  const [step, move] = useState(initialDraft ? 5 : initialTemplate >= 0 ? 2 : 1)
+  const [reached, reach] = useState(step)
   const [template, choose] = useState(initialTemplate)
   const [draft, set] = useState(() =>
     initialDraft
@@ -108,54 +117,100 @@ export default function Setup({
   )
   const [b, branch] = useState(0)
   const [a, slot] = useState(0)
+  const variants = useRef<Record<number, Board>>({})
+  const actionInput = useRef<HTMLInputElement>(null)
   const [confirmed, consent] = useState(false)
   useEffect(() => {
     if (!dirty || saved) return
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ draft, step, template, b, a }))
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({ draft, step, reached, template, b, a, variants: variants.current }),
+      )
       warn(false)
     } catch {
       warn(true)
     }
-  }, [dirty, saved, draftKey, draft, step, template, b, a])
+  }, [dirty, saved, draftKey, draft, step, reached, template, b, a])
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const named = slots.filter((i) => label(draft.branches[i]))
   const all = tasks([draft])
-  const group = draft.branches[b]
-  const action = group.actions[a]
+  const group = draft.branches[b] ?? draft.branches[0]
+  const action = group.actions[a] ?? group.actions[0]
   const visible = all.filter((t) => named.includes(t.b))
   const badPlan = visible.find((t) => !validPlan(t.action, draft))
-  const invalid =
-    (step === 2 && (!label(draft) || !validPeriod(draft))) ||
-    (step === 3 && !named.length) ||
-    (step === 4 && (!visible.length || !!badPlan)) ||
-    (step === 5 && (!label(draft) || !validPeriod(draft) || !!badPlan || (!!current && !confirmed)))
+  const goalReady = !!label(draft) && validPeriod(draft)
+  const planReady = goalReady && named.length > 0 && visible.length > 0 && !badPlan
+  const reason =
+    step === 2 && !label(draft)
+      ? 'Devam etmek için ana hedefini yaz.'
+      : step === 2 && !validPeriod(draft)
+        ? 'Hedef tarihlerini kontrol et.'
+        : step === 3 && !named.length
+          ? 'En az bir alt hedef yaz.'
+          : step === 4 && !visible.length
+            ? 'Başlamak için bir eylem yaz.'
+            : step === 4 && badPlan
+              ? 'Geçersiz tekrar planını düzelt.'
+              : step === 5 && !planReady && !initialDraft
+                ? 'Hedefini ve eylem planını kontrol et.'
+                : step === 5 && (!goalReady || badPlan)
+                  ? 'Tarihleri ve tekrar planını kontrol et.'
+                  : step === 5 && current && !confirmed
+                    ? 'Devam etmek için yukarıdaki kutuyu işaretle.'
+                    : ''
+  const invalid = !!reason
+  function canVisit(i: number) {
+    if (i > reached || i === step) return false
+    if (i === 5) return planReady
+    if (i === 4) return goalReady && !!named.length
+    return i < 3 || goalReady
+  }
+  function nextEmptyAction() {
+    if (step !== 4 || !label(action) || !validPlan(action, draft)) return
+    for (const offset of slots) {
+      const index = (b + offset) % slots.length
+      if (!named.includes(index)) continue
+      const start = index === b ? a + 1 : 0
+      for (const position of slots) {
+        const target = (start + position) % slots.length
+        if (!label(draft.branches[index].actions[target])) return { branch: index, slot: target }
+      }
+    }
+  }
+  const nextAction = nextEmptyAction()
+  function addNext() {
+    if (!nextAction) return
+    branch(nextAction.branch)
+    slot(nextAction.slot)
+    actionInput.current?.focus()
+  }
   function previewName(i: number) {
-    if (step === 0 || (step === 1 && template < 0))
-      return i < 0 ? templates[0].name : templates[0].rows[i].split('|')[0]
+    if (step === 1 && template < 0) return i < 0 ? 'Ana hedef' : 'Alt hedef'
     if (step === 4) return i < 0 ? group.name : group.actions[i].name
     return i < 0 ? draft.name : draft.branches[i].name
   }
   function jump(n: number) {
-    if (n === 4 && !named.includes(b)) {
-      branch(named[0])
-      slot(0)
+    if (n === 4) {
+      if (!named.length) return
+      if (!named.includes(b)) {
+        branch(named[0])
+        slot(0)
+      }
     }
     consent(false)
+    reach((prev) => Math.max(prev, n))
     move(n)
     window.scrollTo(0, 0)
   }
   function pick(i: number) {
-    if (template === i && !(i === -1 && dirty)) return
-    if (
-      dirty &&
-      !window.confirm('Şablonu değiştirmek yazdığın hedef ve eylemleri sıfırlar. Devam edilsin mi?')
-    )
-      return
-    mark(true)
+    if (template === i) return
+    variants.current[template] = draft
+    const next = variants.current[i] ?? (i < 0 ? blank('', today, monday) : fromTemplate(i, today, monday))
+    delete variants.current[i]
+    reach(1)
     choose(i)
-    const fresh = i < 0 ? blank('', today, monday) : fromTemplate(i, today, monday)
-    set({ ...fresh, start: draft.start, end: draft.end })
+    set(next)
     branch(0)
     slot(0)
   }
@@ -166,6 +221,7 @@ export default function Setup({
   }
   function next() {
     if (invalid) return
+    if (template >= 0 && step >= 1) mark(true)
     if (step < 5) {
       jump(step + 1)
       return
@@ -182,7 +238,6 @@ export default function Setup({
     })
     create(board)
   }
-  const empty = group.actions.findIndex((x) => !label(x))
   if (saved)
     return (
       <section className="panel review">
@@ -193,7 +248,9 @@ export default function Setup({
         <button
           className="primary"
           onClick={() => {
+            variants.current = saved.variants ?? {}
             set(saved.draft)
+            reach(saved.reached ?? saved.step)
             move(saved.step)
             choose(saved.template)
             branch(saved.b)
@@ -207,17 +264,36 @@ export default function Setup({
         <button className="secondary" onClick={() => download(JSON.stringify(saved.draft))}>
           Taslağı indir
         </button>
-        <button
-          className="text danger"
-          onClick={() => {
-            if (window.confirm('Kayıtlı taslak silinsin mi?')) {
+        {discarding ? (
+          <Confirmation
+            title="Taslak silinsin mi?"
+            description="Bu taslakta yaptığın değişiklikler silinecek. Kuruluma baştan başlayacaksın."
+            action="Taslağı sil"
+            onCancel={() => setDiscarding(false)}
+            onConfirm={() => {
               discardDraft(draftKey)
+              variants.current = {}
+              set(
+                initialTemplate >= 0
+                  ? fromTemplate(initialTemplate, today, monday)
+                  : blank('', today, monday),
+              )
+              reach(initialTemplate >= 0 ? 2 : 1)
+              move(initialTemplate >= 0 ? 2 : 1)
+              choose(initialTemplate)
+              branch(0)
+              slot(0)
+              consent(false)
+              mark(false)
               offer(null)
-            }
-          }}
-        >
-          Taslağı sil ve baştan başla
-        </button>
+              onDiscardDraft?.()
+            }}
+          />
+        ) : (
+          <button className="text danger" onClick={() => setDiscarding(true)}>
+            Taslağı sil ve baştan başla
+          </button>
+        )}
         <button className="text" onClick={close}>
           Geri
         </button>
@@ -240,38 +316,56 @@ export default function Setup({
       )}
       <div className="line">
         <span className="eyebrow">
-          Pano kurulumu · {step + 1} / {steps.length}
+          Pano kurulumu · {step} / {steps.length - 1}
         </span>
         <button className="icon" onClick={close} aria-label="Kurulumu kapat">
           <X />
         </button>
       </div>
       <div className="steps">
-        {steps.map((s, i) => (
-          <button
-            aria-current={step === i ? 'step' : undefined}
-            disabled={i >= step}
-            key={s}
-            onClick={() => jump(i)}
-          >
-            {i < step && <Check />}
-            {s}
-          </button>
-        ))}
+        {steps.map(
+          (s, i) =>
+            i > 0 && (
+              <button
+                aria-current={step === i ? 'step' : undefined}
+                disabled={!canVisit(i)}
+                aria-label={s}
+                data-index={i}
+                key={s}
+                onClick={() => jump(i)}
+              >
+                {i < step && <Check />}
+                {s}
+              </button>
+            ),
+        )}
       </div>
-      <div className="panel wizard">
+      <div className="panel wizard" data-step={step}>
         <div className="example">
-          <div className="preview-grid">
+          <div className="preview-grid" data-editing={step === 4}>
             {cells.map((i) => {
               const center = i < 0
               const text = previewName(i)
+              if (step === 4 && !center)
+                return (
+                  <button
+                    key={i}
+                    aria-label={'Eylem ' + (i + 1) + (text ? ' · ' + text : '')}
+                    title={text || 'Eylem ekle'}
+                    aria-pressed={a === i}
+                    className={a === i ? 'current' : ''}
+                    onClick={() => {
+                      slot(i)
+                      actionInput.current?.focus()
+                    }}
+                  >
+                    {text || <Plus aria-hidden="true" />}
+                  </button>
+                )
               return (
-                <div
-                  className={center ? 'center' : step === 4 && i === a ? 'current' : ''}
-                  data-filled={!!text}
-                  key={i}
-                >
-                  {text || (center ? 'Ana hedef' : step === 4 ? '' : step === 3 ? i + 1 : '')}
+                <div className={center ? 'center' : ''} data-filled={!!text} key={i}>
+                  {text || (center ? 'Ana hedef' : step === 3 ? i + 1 : 'Alt hedef')}
+                  {step === 1 && template < 0 && !center && <small>8 eylem</small>}
                 </div>
               )
             })}
@@ -280,7 +374,7 @@ export default function Setup({
             {
               [
                 'Örneğin kişisel gelişim hedefi için önce okuma alanını seç, ardından 20 sayfa okumayı planla.',
-                'Tüm alanları ve eylemleri dilediğin gibi değiştirebilirsin.',
+                'Tüm alt hedefleri ve eylemleri dilediğin gibi değiştirebilirsin.',
                 'Merkezde ana hedefin, çevresinde onu destekleyen sekiz alan bulunur.',
                 'Her alt hedef, 9 × 9 panoda kendi bloğunun merkezine de yerleşir.',
                 'Çevredeki her kare bir eylem. Eylemler tamamlandıkça ortadaki alt hedef ilerler.',
@@ -292,63 +386,8 @@ export default function Setup({
         <div className="step" key={step}>
           <h1>{intro[step][0]}</h1>
           <p>{intro[step][1]}</p>
-          {step === 0 && (
-            <button className="text" onClick={() => jump(2)}>
-              Doğrudan hedefimi yaz →
-            </button>
-          )}
-          {step === 0 && (
-            <div className="method">
-              <div>
-                <b>01</b>
-                <div>
-                  <h3>Bir hedef, bir süre</h3>
-                  <p>Örneğin bir yıl içinde 24 kitap bitirmek.</p>
-                </div>
-              </div>
-              <div>
-                <b>02</b>
-                <div>
-                  <h3>En fazla 8 alt hedef</h3>
-                  <p>Okuma, araştırma ve not alma gibi alanları seç.</p>
-                </div>
-              </div>
-              <div>
-                <b>03</b>
-                <div>
-                  <h3>Her alana en fazla 8 eylem</h3>
-                  <p>
-                    Yalnızca yaptığın eylemleri işaretle. Alt hedefler ve ana hedef kendiliğinden ilerler.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
           {step === 1 && (
             <>
-              <details className="starters">
-                <summary>Hafif başlangıç · 3 eylem</summary>
-                <p>Bir günlük, bir haftalık ve bir tek seferlik adımla başla.</p>
-                <div className="starter-choices">
-                  {starters.map(([name], i) => (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        if (dirty && !window.confirm('Yazdığın planı bu şablonla değiştirmek istiyor musun?'))
-                          return
-                        set(starterBoard(i, today, monday))
-                        choose(-1)
-                        branch(0)
-                        slot(0)
-                        mark(true)
-                        jump(2)
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              </details>
               <div className="picks">
                 {[-1, 0, 1, 2].map((i) => (
                   <button key={i} aria-pressed={template === i} onClick={() => pick(i)}>
@@ -380,6 +419,22 @@ export default function Setup({
                   }}
                 />
               </label>
+              <div className="goal-examples">
+                <small>Örnek hedefler</small>
+                {['12 kitap okumak', 'İngilizcede B2 seviyesine ulaşmak', 'İlk 10 km koşumu bitirmek'].map(
+                  (name) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        mark(true)
+                        set({ ...draft, name })
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ),
+                )}
+              </div>
               <GoalPeriod
                 period={draft}
                 change={(dates) => {
@@ -418,10 +473,10 @@ export default function Setup({
                 ))}
               </div>
               <p>
-                {named.length} / 8 alan dolu.{' '}
+                {named.length} / 8 alt hedef dolu.{' '}
                 {template < 0
                   ? 'Enter ile sonraki alana geçebilirsin.'
-                  : 'Adını sildiğin alanlar eylemleriyle birlikte dışarıda kalır.'}
+                  : 'Adını sildiğin alt hedefler eylemleriyle birlikte dışarıda kalır.'}
               </p>
             </>
           )}
@@ -434,72 +489,34 @@ export default function Setup({
                   branch(+v)
                   slot(0)
                 }}
-                options={named.map((i) => ({ id: String(i), title: draft.branches[i].name }))}
+                options={named.map((i) => ({
+                  id: String(i),
+                  title:
+                    draft.branches[i].name + ' · ' + draft.branches[i].actions.filter(label).length + '/8',
+                }))}
               />
-              <details>
-                <summary>Bu alandaki eylemleri topluca düzenle</summary>
-                <div className="flex wrap">
-                  {(['daily', 'once', 'weekly'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      className="secondary"
-                      onClick={() => {
-                        if (!window.confirm('Bu alt hedefteki dolu eylemlerin sıklığı değişsin mi?')) return
-                        group.actions = group.actions.map((x) =>
-                          label(x) ? { ...x, mode, repeats: 1, weekdays: [] } : x,
-                        )
-                        mark(true)
-                        set({ ...draft })
-                      }}
-                    >
-                      {mode === 'daily' ? 'Her gün' : mode === 'once' ? 'Tek sefer' : 'Haftada bir'}
-                    </button>
-                  ))}
-                  <button
-                    className="text danger"
-                    onClick={() => {
-                      if (window.confirm('Bu alandaki tüm eylemler ve kayıtları taslaktan silinsin mi?')) {
-                        group.actions = slots.map(() => emptyAction())
-                        slot(0)
-                        mark(true)
-                        set({ ...draft })
-                      }
-                    }}
-                  >
-                    Alanı temizle
-                  </button>
-                </div>
-              </details>
-              <small>Planlamak istediğin eylemin numarasını seç.</small>
-              <div className="slot-line">
-                {slots.map(
-                  (i) =>
-                    (label(group.actions[i]) || i === a) && (
-                      <button
-                        key={i}
-                        aria-label={'Eylem ' + (i + 1)}
-                        aria-pressed={a === i}
-                        onClick={() => slot(i)}
-                      >
-                        {i + 1}
-                      </button>
-                    ),
-                )}
-                {empty !== -1 && label(action) && (
-                  <button className="text" onClick={() => slot(empty)}>
-                    <Plus /> Eylem ekle
-                  </button>
-                )}
-              </div>
               <label>
-                Eylem adı
+                Eylem adı · {a + 1} / 8
                 <input
+                  aria-label="Eylem adı"
+                  ref={actionInput}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      addNext()
+                    }
+                  }}
                   maxLength={60}
                   placeholder="Örn. 20 dakika koş"
                   value={action.name}
                   onChange={(e) => update({ ...action, name: e.target.value })}
                 />
               </label>
+              {nextAction && (
+                <button className="text next-slot" onClick={addNext}>
+                  {nextAction.branch === b ? 'Sonraki boş kare' : 'Sonraki alt hedef'} <ArrowRight />
+                </button>
+              )}
               <Plan key={b + '-' + a} action={action} period={draft} change={update} />
               {badPlan && (
                 <button
@@ -582,10 +599,15 @@ export default function Setup({
               )}
             </>
           )}
+          {reason && (
+            <p className="step-reason" aria-live="polite">
+              {reason}
+            </p>
+          )}
           <div className="line step-actions">
-            <button className="text" onClick={() => (step ? jump(step - 1) : close())}>
+            <button className="text" onClick={() => (step > 1 ? jump(step - 1) : close())}>
               <ArrowLeft />
-              {step ? 'Geri' : 'Vazgeç'}
+              {step > 1 ? 'Geri' : 'Vazgeç'}
             </button>
             <button className="primary" onClick={next} disabled={invalid || saving}>
               {saving
