@@ -30,6 +30,7 @@ export function AuthDialog() {
   const {
     authModalOpen,
     authModalReason,
+    authStart,
     closeAuthModal,
     signInWithPassword,
     signUp,
@@ -56,11 +57,14 @@ export function AuthDialog() {
 
   useEffect(() => {
     if (authModalOpen) {
+      setMode(authStart)
+      setPassword('')
+      setCode('')
       setBusy(false)
       setError('')
       setInfo('')
     }
-  }, [authModalOpen])
+  }, [authModalOpen, authStart])
 
   if (!authModalOpen) return null
 

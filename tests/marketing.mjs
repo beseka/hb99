@@ -29,11 +29,12 @@ try {
   }
   await p.setViewportSize({ width: 1000, height: 770 })
   await btn('Panonu kur')
+  await btn('Devam et')
   await btn('Sağlıklı Yaşam')
   await btn('Devam et')
   await snap('setup', '.wizard')
   await p.goto(new URL('/bugun', url).href)
-  await snap('daily', '.content')
+  await snap('daily', 'div.daily')
   await p.goto(new URL('/analizler', url).href)
   await snap('progress')
 } finally {

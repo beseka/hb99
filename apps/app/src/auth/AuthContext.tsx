@@ -3,7 +3,7 @@ import type { Session, User } from '@mandala/supabase'
 import { hasBackend, supabase } from '../lib/supabase'
 
 export type PendingIntent =
-  | { kind: 'create_board'; board: unknown; replaceExisting?: boolean }
+  | { kind: 'create_board'; board: unknown }
   | { kind: 'save_board'; board: unknown }
   | { kind: 'save_profile'; profile: unknown }
   | { kind: 'delete_board'; boardId: string }
@@ -45,10 +45,15 @@ type AuthContextValue = {
   user: User | null
   authModalOpen: boolean
   authModalReason: string
+  authStart: 'login' | 'signup'
   openAuthModal: (reason?: string, pending?: PendingIntent) => void
   closeAuthModal: () => void
   signInWithPassword: (email: string, password: string) => Promise<string | null>
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null; needsVerification: boolean }>
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+  ) => Promise<{ error: string | null; needsVerification: boolean }>
   verifyEmailOtp: (email: string, token: string) => Promise<string | null>
   resendSignupOtp: (email: string) => Promise<string | null>
   signInWithGoogle: (redirectPath?: string) => Promise<string | null>
@@ -61,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(hasBackend)
   const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [authStart, setAuthStart] = useState<'login' | 'signup'>('login')
   const [authModalReason, setAuthModalReason] = useState('')
 
   useEffect(() => {
@@ -84,12 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   function openAuthModal(reason = 'Değişikliklerini kaydetmek için giriş yap.', pending?: PendingIntent) {
+    setAuthStart(pending?.kind === 'create_board' ? 'signup' : 'login')
     if (pending) storePendingIntent(pending)
     setAuthModalReason(reason)
     setAuthModalOpen(true)
   }
 
   function closeAuthModal() {
+    if (!session) clearPendingIntent()
     setAuthModalOpen(false)
     setAuthModalReason('')
   }
@@ -155,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session?.user ?? null,
         authModalOpen,
         authModalReason,
+        authStart,
         openAuthModal,
         closeAuthModal,
         signInWithPassword,

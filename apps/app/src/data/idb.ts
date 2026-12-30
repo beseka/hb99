@@ -7,7 +7,8 @@ const DB_VERSION = 1
 export type OutboxChange = {
   change_id: string
   user_id: string
-  entity: 'profile' | 'reminder_settings' | 'board' | 'board_delete' | 'branch' | 'action' | 'log'
+  entity:
+    'profile' | 'reminder_settings' | 'board' | 'board_delete' | 'board_archive' | 'branch' | 'action' | 'log'
   id?: string
   client_updated_at: string
   data: Record<string, unknown>
@@ -18,6 +19,7 @@ export type CachedSnapshot = {
   last_sync_at: string | null
   profile: unknown
   board: unknown
+  archives?: unknown[]
   reminder_settings?: {
     daily_enabled: boolean
     daily_time: string
@@ -90,12 +92,19 @@ export async function enqueueChange(change: OutboxChange): Promise<void> {
   })
 }
 
+// IndexedDB returns ties in random UUID order. Apply period and frequency
+// changes before checking a day's eligibility, and undo marks before adding.
+function compareChanges(a: OutboxChange, b: OutboxChange) {
+  const order = (c: OutboxChange) => (c.entity !== 'log' ? 0 : c.data.done ? 2 : 1)
+  return a.client_updated_at.localeCompare(b.client_updated_at) || order(a) - order(b)
+}
+
 export async function listOutbox(userId: string): Promise<OutboxChange[]> {
   const db = await openDb()
   if (!db) {
     return Array.from(memOutbox.values())
       .filter((c) => c.user_id === userId)
-      .sort((a, b) => a.client_updated_at.localeCompare(b.client_updated_at))
+      .sort(compareChanges)
   }
   return new Promise((resolve) => {
     const tx = db.transaction('outbox', 'readonly')
@@ -103,7 +112,7 @@ export async function listOutbox(userId: string): Promise<OutboxChange[]> {
     const req = idx.getAll(userId)
     req.onsuccess = () => {
       const items = (req.result as OutboxChange[]) ?? []
-      items.sort((a, b) => a.client_updated_at.localeCompare(b.client_updated_at))
+      items.sort(compareChanges)
       resolve(items)
     }
     req.onerror = () => resolve([])

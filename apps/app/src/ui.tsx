@@ -12,6 +12,10 @@ import {
   format,
   streak,
   canMark,
+  weekStatus,
+  target,
+  completions,
+  scheduled,
   active,
   type Task,
   type Board,
@@ -38,7 +42,12 @@ export function Mini({ board }: { board: Board }) {
         <div key={b}>
           {cells.map((a) => {
             const branch = board.branches[b < 0 ? a : b]
-            const val = b < 0 || a < 0 ? (branch ? branchRatio(branch) : 1) : actionRatio(branch.actions[a])
+            const val =
+              b < 0 || a < 0
+                ? branch
+                  ? branchRatio(branch, board)
+                  : 1
+                : actionRatio(branch.actions[a], board)
             const opacity = b < 0 && a < 0 ? 1 : b < 0 || a < 0 ? 0.58 + 0.38 * val : 0.1 + 0.54 * val
             const empty = branch && (b < 0 || a < 0 ? !active(branch) : !label(branch.actions[a]))
             return <i key={a} style={empty ? { background: 'var(--line)' } : { opacity }} />
@@ -127,13 +136,17 @@ export function TaskRows({
       {items.map((t) => {
         const { action, board, b, a } = t
         const done = action.logs.includes(day)
+        const progress =
+          action.mode === 'weekly'
+            ? weekStatus(action, board, day)
+            : { done: completions(action, board), limit: target(action, board) }
         return (
           <div className={'task-row' + (done ? ' done' : '')} key={board.id + b + '-' + a}>
             <button
               className="checkbox"
               role="checkbox"
               aria-checked={done}
-              disabled={!canMark(action, day, today)}
+              disabled={!canMark(action, board, day, today)}
               aria-label={label(action)}
               onClick={() => tick(t)}
             >
@@ -141,6 +154,11 @@ export function TaskRows({
             </button>
             <button onClick={() => edit(t)} className="task-link">
               <span>{label(action)}</span>
+              {!scheduled(action) && (
+                <small className="task-count">
+                  {progress.done}/{progress.limit}
+                </small>
+              )}
               <small className="tag">{t.branch.name || 'Alt hedef ' + (b + 1)}</small>
               <ChevronRight size={15} />
             </button>

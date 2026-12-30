@@ -45,15 +45,26 @@ try {
   await page.waitForURL(web + '/')
   await page.locator('footer a').nth(1).click()
   await page.waitForURL(app + '/')
-  await page.locator('.overview').waitFor()
+  await page.locator('.overview, .hero.welcome').waitFor()
+  const guest = await page.locator('.hero.welcome').isVisible()
   await page.goto(web + '/app/pano/?source=old#board', { waitUntil: 'commit' })
   await page.waitForURL(app + '/pano?source=old#board')
-  await page.locator('.matrix').waitFor()
-  await page.reload()
-  assert.equal(await page.locator('.cell').count(), 81)
+  if (guest) {
+    const start = page.getByRole('button', { name: 'Pano oluştur ve başla' })
+    await start.waitFor()
+    await page.reload()
+    await start.click()
+    await page.locator('.setup').waitFor()
+    assert.equal(await page.locator('.matrix').count(), 0)
+  } else {
+    await page.locator('.matrix').waitFor()
+    await page.reload()
+    assert.equal(await page.locator('.cell').count(), 81)
+  }
   assert.deepEqual(errors, [])
   console.log(
-    'Static landing, production links, account, dashboard, legacy redirects and board reload passed',
+    'Static landing, production links, account, legacy redirects and ' +
+      (guest ? 'guest onboarding' : 'board reload') + ' passed',
   )
 } finally {
   await browser.close()

@@ -54,23 +54,21 @@ max_frequency = "1m0s"
 otp_length = 6
 otp_expiry = 3600
 
-# Custom email templates require Custom SMTP (e.g. Resend) on Supabase Free tier.
-# Uncomment once Resend SMTP is configured in Supabase Dashboard -> Auth -> SMTP:
-# [auth.email.template.confirmation]
-# subject = "Mandala doğrulama kodun"
-# content_path = "./supabase/templates/confirmation.html"
-#
-# [auth.email.template.recovery]
-# subject = "Mandala şifre yenileme bağlantısı"
-# content_path = "./supabase/templates/recovery.html"
-#
-# [auth.email.template.email_change]
-# subject = "Mandala e-posta değişikliği doğrulama kodu"
-# content_path = "./supabase/templates/email_change.html"
-#
-# [auth.email.template.reauthentication]
-# subject = "Mandala güvenlik doğrulama kodun"
-# content_path = "./supabase/templates/reauthentication.html"
+[auth.email.template.confirmation]
+subject = "Mandala doğrulama kodun"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Mandala şifre yenileme bağlantısı"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Mandala e-posta değişikliği doğrulama kodu"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.magic_link]
+subject = "Mandala güvenlik doğrulama kodun"
+content_path = "./supabase/templates/reauthentication.html"
 
 [auth.external.google]
 enabled = true

@@ -33,6 +33,7 @@ try {
   await btn('Kapat')
   await btn('Panonu kur')
   await snap('setup')
+  await btn('Devam et')
   await btn('Kariyer Planı')
   await btn('Devam et')
   await snap('step2')

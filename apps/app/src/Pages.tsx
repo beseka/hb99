@@ -1,3 +1,4 @@
+import { hasBackend } from './lib/supabase'
 import { themes } from '@mandala/content'
 import ink from '@mandala/ui/assets/ink.png?url'
 import { useState } from 'react'
@@ -26,8 +27,8 @@ import {
   boardRatio,
   percent,
   type Appearance,
-  planMode,
-  canMark,
+  scheduled,
+  shortDate,
   branchRatio,
   active,
   week,
@@ -81,16 +82,13 @@ export function Today({
   const [date, set] = useState(today)
   const [id, change] = useState('')
   const [hide, setHide] = useState(false)
-  const planned = items.filter((t) => (!id || String(t.b) === id) && due(t.action, date))
+  const eligible = items.filter((t) => (!id || String(t.b) === id) && due(t.action, board, date))
+  const planned = eligible.filter((t) => scheduled(t.action))
   const done = planned.filter((t) => t.action.logs.includes(date)).length
-  const shown = planned.filter((t) => !hide || !t.action.logs.includes(date))
-  const flexible = items.filter(
-    (t) =>
-      (!id || String(t.b) === id) &&
-      planMode(t.action) === 'count' &&
-      !t.action.logs.includes(date) &&
-      canMark(t.action, date, today),
-  )
+  const show = (t: Task) => !hide || !t.action.logs.includes(date)
+  const shown = planned.filter(show)
+  const weekly = eligible.filter((t) => t.action.mode === 'weekly' && show(t))
+  const flexible = eligible.filter((t) => ['once', 'count'].includes(t.action.mode) && show(t))
   const days = week(monday)
   const start = shift(date, -days.indexOf(asDate(date).getDay()))
   return (
@@ -140,7 +138,7 @@ export function Today({
       <div className="panel daily">
         <div className="line wrap">
           <h2>
-            Eylemler{' '}
+            Günün eylemleri{' '}
             <small className="pill">
               {done}/{planned.length}
             </small>
@@ -152,20 +150,39 @@ export function Today({
             <BranchFilter board={board} value={id} change={change} />
           </div>
         </div>
-        <Progress ratio={planned.length ? done / planned.length : 0} />
+        {planned.length > 0 && <Progress ratio={done / planned.length} />}
+        {(date < board.start || date > board.end) && (
+          <p>
+            Hedef dönemi · {shortDate(board.start)} – {shortDate(board.end)}
+          </p>
+        )}
         {date > today && <p>Gelecek günlere ait eylemleri planlanan gün geldiğinde işaretleyebilirsin.</p>}
         {shown.length ? (
           <TaskRows items={shown} day={date} today={today} tick={(t) => tick(t, date)} edit={edit} />
         ) : (
-          <Empty text={planned.length ? 'Tüm eylemler tamamlandı!' : 'Bu tarihe planlanmış bir eylem yok.'} />
+          <p>
+            {planned.length ? 'Günün planlı eylemleri tamamlandı.' : 'Seçilen gün için sabit bir eylem yok.'}
+          </p>
         )}
       </div>
-      {flexible.length > 0 && (
-        <details className="panel">
-          <summary>Esnek eylemler ({flexible.length})</summary>
-          <p>Bunlar için belirli bir gün seçmedin. Yaptığın eylemler seçili günün listesine eklenir.</p>
-          <TaskRows items={flexible} day={date} today={today} tick={(t) => tick(t, date)} edit={edit} />
-        </details>
+      {[
+        {
+          name: date === today ? 'Bu hafta' : 'Seçili hafta',
+          group: weekly,
+          hint: 'Haftalık sayıya ulaşana kadar günlerini sen seç.',
+        },
+        { name: 'Esnek eylemler', group: flexible, hint: 'Hedef süresi içinde istediğin günlerde tamamla.' },
+      ].map(
+        ({ name, group, hint }) =>
+          group.length > 0 && (
+            <section className="panel daily" key={name}>
+              <h2>
+                {name} <small className="pill">{group.length}</small>
+              </h2>
+              <p>{hint}</p>
+              <TaskRows items={group} day={date} today={today} tick={(t) => tick(t, date)} edit={edit} />
+            </section>
+          ),
       )}
     </div>
   )
@@ -230,9 +247,9 @@ export function Analytics({ today, board, items, open }: SummaryProps & { open: 
                 <div key={i}>
                   <div className="line">
                     <span>{s.name || 'Alt hedef ' + (i + 1)}</span>
-                    {percent(branchRatio(s))}
+                    {percent(branchRatio(s, board))}
                   </div>
-                  <Progress ratio={branchRatio(s)} />
+                  <Progress ratio={branchRatio(s, board)} />
                 </div>
               ),
           )}
@@ -240,8 +257,8 @@ export function Analytics({ today, board, items, open }: SummaryProps & { open: 
       </section>
       <p>
         Her eylemin yüzdesi, tamamlanan gün sayısının hedeflenen gün sayısına oranıdır. Dolu eylemlerin
-        ortalaması alt hedefi, dolu alt hedeflerin ortalaması pano ilerlemesini verir. Bu yüzdeler tüm geçmişi
-        kapsar.
+        ortalaması alt hedefi, dolu alt hedeflerin ortalaması pano ilerlemesini verir. Yüzdeler ana hedef
+        dönemini kapsar. Aktivite grafiği, plan değişse de geçmiş kayıtlarını korur.
       </p>
     </div>
   )
@@ -417,13 +434,15 @@ export function Settings({
         <p>
           {isAuthenticated
             ? 'Verilerin hesabına güvenle senkronlanır. İnternet yokken yaptığın değişiklikler bağlantı gelince otomatik gönderilir.'
-            : 'Şu an misafir modundasın. Değişikliklerini kaydetmek için giriş yapman istenir.'}
+            : !hasBackend
+              ? 'Değişikliklerin yalnızca bu tarayıcıya kaydedilir.'
+              : 'Şu an misafir modundasın. Değişikliklerini kaydetmek için giriş yapman istenir.'}
         </p>
       </div>
       <button className="secondary" onClick={manage}>
         Pano yönetimi
       </button>
-      {isAuthenticated && (
+      {(isAuthenticated || !hasBackend) && (
         <button className="text danger" onClick={() => change('logout')}>
           <LogOut />
           Çıkış yap

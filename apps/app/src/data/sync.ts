@@ -1,8 +1,10 @@
-import type { Json } from '@mandala/supabase'
+import type { Json, User } from '@mandala/supabase'
 import { supabase } from '../lib/supabase'
 import {
   migrate,
-  planMode,
+  dateKey,
+  upgrade,
+  type OldBoard,
   uniqueId,
   type Appearance,
   type Board,
@@ -30,6 +32,7 @@ export type SyncState = {
   pendingCount: number
   lastSyncAt: string | null
   rejectedReasons: string[]
+  incomplete?: boolean
 }
 
 const DEFAULT_REMINDERS: ReminderSettings = {
@@ -48,7 +51,11 @@ export function browserTimezone(): string {
 
 export async function resolveAvatarUrl(avatarPath: string | undefined): Promise<string> {
   if (!avatarPath) return ''
-  if (avatarPath.startsWith('http://') || avatarPath.startsWith('https://') || avatarPath.startsWith('data:')) {
+  if (
+    avatarPath.startsWith('http://') ||
+    avatarPath.startsWith('https://') ||
+    avatarPath.startsWith('data:')
+  ) {
     return avatarPath
   }
   if (!supabase) return ''
@@ -75,16 +82,40 @@ export async function uploadAvatarFile(userId: string, file: File): Promise<{ pa
  */
 export function ensureBoardIds(board: Board): Board {
   const copy = structuredClone(board)
-  if (!copy.id) copy.id = uniqueId()
+  const validId = (id?: string) =>
+    id && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) ? id : uniqueId()
+  copy.id = validId(copy.id)
   copy.branches = copy.branches.map((br) => ({
     ...br,
-    id: br.id || uniqueId(),
+    id: validId(br.id),
     actions: br.actions.map((a) => ({
       ...a,
-      id: a.id || uniqueId(),
+      id: validId(a.id),
     })),
   }))
   return copy
+}
+
+// A signed-in user has an identity even before optional account data loads.
+export function sessionProfile(user: User): Profile {
+  const meta = user.user_metadata ?? {}
+  const name =
+    [meta.full_name, meta.name, user.email?.split('@')[0]]
+      .find((value) => typeof value === 'string' && value.trim())
+      ?.trim() || 'Kullanıcı'
+  const avatar =
+    [meta.avatar_url, meta.picture].find(
+      (value) => typeof value === 'string' && value.startsWith('https://'),
+    ) || ''
+  return {
+    name,
+    avatar,
+    avatarPath: avatar,
+    monday: true,
+    motion: true,
+    appearance: 'ink',
+    timezone: browserTimezone(),
+  }
 }
 
 function dbProfileToLocal(
@@ -113,8 +144,12 @@ export async function loadCachedUserData(userId: string): Promise<SyncState | nu
   const snap = await readSnapshot(userId)
   if (!snap) return null
   const outbox = await listOutbox(userId)
+  const profile = snap.profile as Profile
+  const board = snap.board as Board | null
+  const data =
+    board && !board.end ? upgrade({ profile, board: snap.board as OldBoard }, dateKey()) : { profile, board }
   return {
-    data: { profile: snap.profile as Profile, board: snap.board as Board | null },
+    data: { ...data, archives: snap.archives as Board[] | undefined },
     reminderSettings: snap.reminder_settings ?? DEFAULT_REMINDERS,
     pendingCount: outbox.length,
     lastSyncAt: snap.last_sync_at,
@@ -122,9 +157,8 @@ export async function loadCachedUserData(userId: string): Promise<SyncState | nu
   }
 }
 
-export async function syncWithServer(userId: string): Promise<SyncState | null> {
-  if (!supabase || !navigator.onLine) return loadCachedUserData(userId)
-
+async function pushPending(userId: string): Promise<string[]> {
+  if (!supabase || !navigator.onLine) return []
   const rejectedReasons: string[] = []
   const outbox = await listOutbox(userId)
 
@@ -133,7 +167,8 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
       .schema('api')
       .rpc('push_changes', { p_changes: outbox as unknown as Json })
 
-    if (!pushErr && pushRes && typeof pushRes === 'object' && 'results' in pushRes) {
+    if (pushErr) throw pushErr
+    if (pushRes && typeof pushRes === 'object' && 'results' in pushRes) {
       const results = (pushRes as { results: Array<{ change_id: string; status: string; reason?: string }> })
         .results
       const doneIds: string[] = []
@@ -144,56 +179,61 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
         }
       }
       await removeOutboxItems(doneIds)
-    }
+    } else throw new Error('Sunucudan geçerli bir yanıt alınamadı.')
   }
+  return rejectedReasons
+}
 
-  const [{ data: profileRow, error: profileErr }, { data: reminderRow }, { data: boardJson }, { data: authData }] =
-    await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-      supabase.from('reminder_settings').select('*').eq('user_id', userId).maybeSingle(),
-      supabase.schema('api').rpc('get_board', {}),
-      supabase.auth.getUser(),
-    ])
+// The snapshot was already updated locally. Avoid downloading all archived
+// boards, the profile, avatar and full active board on each checkmark.
+async function flush(userId: string) {
+  const rejected = await pushPending(userId)
+  if (rejected.length) throw new Error(rejected[0])
+}
 
-  if (profileErr) console.error('[Mandala] profiles select error:', profileErr.message)
+export async function syncWithServer(userId: string): Promise<SyncState | null> {
+  if (!supabase || !navigator.onLine) return loadCachedUserData(userId)
+  const rejectedReasons = await pushPending(userId)
+  const [
+    { data: profileRow, error: profileErr },
+    { data: reminderRow, error: reminderErr },
+    { data: boardJson, error: boardErr },
+    { data: archiveJson, error: archiveErr },
+    { data: authData },
+  ] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase.from('reminder_settings').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.schema('api').rpc('get_board', {}),
+    supabase.schema('api').rpc('get_archives', {}),
+    supabase.auth.getUser(),
+  ])
 
-  const authUser = authData?.user
-  const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>
-  const authName =
-    String(meta.full_name ?? meta.name ?? '').trim() ||
-    (authUser?.email ? authUser.email.split('@')[0] : '') ||
-    'Kullanıcı'
-  const authAvatar = String(meta.avatar_url ?? meta.picture ?? '').trim()
-
-  const rawAvatarPath = profileRow?.avatar_path || authAvatar
-  const avatarUrl = await resolveAvatarUrl(rawAvatarPath)
+  // A failed board read must never be interpreted as permission to start over.
+  if (boardErr) throw boardErr
+  if (authData.user?.id !== userId) throw new Error('Oturum değişti.')
+  const fallback = sessionProfile(authData.user)
+  const cached = profileErr || reminderErr || archiveErr ? await loadCachedUserData(userId) : null
+  const rawAvatarPath = profileRow?.avatar_path || fallback.avatarPath
   const profile: Profile = profileRow
     ? {
-        ...dbProfileToLocal(profileRow, avatarUrl),
+        ...dbProfileToLocal(profileRow, await resolveAvatarUrl(rawAvatarPath)),
         name:
-          profileRow.display_name && profileRow.display_name !== 'Kullanıcı'
-            ? profileRow.display_name
-            : authName,
+          profileRow.display_name.trim() && !['Kullanıcı', 'Misafir'].includes(profileRow.display_name.trim())
+            ? profileRow.display_name.trim()
+            : fallback.name,
         avatarPath: rawAvatarPath,
       }
-    : {
-        name: authName,
-        avatar: avatarUrl,
-        avatarPath: rawAvatarPath,
-        monday: true,
-        motion: true,
-        appearance: 'ink',
-        timezone: browserTimezone(),
-      }
+    : (cached?.data.profile ?? fallback)
 
   const board = (boardJson as unknown as Board | null) ?? null
+  const archives = archiveErr ? (cached?.data.archives ?? []) : ((archiveJson ?? []) as unknown as Board[])
   const reminderSettings: ReminderSettings = reminderRow
     ? {
         daily_enabled: reminderRow.daily_enabled,
         daily_time: reminderRow.daily_time.slice(0, 5),
         weekly_summary: reminderRow.weekly_summary,
       }
-    : DEFAULT_REMINDERS
+    : (cached?.reminderSettings ?? DEFAULT_REMINDERS)
 
   const now = new Date().toISOString()
   const remaining = await listOutbox(userId)
@@ -203,14 +243,16 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
     last_sync_at: now,
     profile,
     board,
+    archives,
     reminder_settings: reminderSettings,
   })
 
   return {
-    data: { profile, board },
+    data: { profile, board, archives },
     reminderSettings,
     pendingCount: remaining.length,
     lastSyncAt: now,
+    incomplete: Boolean(profileErr || reminderErr || archiveErr),
     rejectedReasons,
   }
 }
@@ -218,7 +260,7 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
 export async function createBoardRemote(
   userId: string,
   board: Board,
-  replaceExisting = true,
+  replaceExisting = false,
 ): Promise<Board> {
   if (!supabase) throw new Error('Backend yapılandırılmamış.')
   const prepared = ensureBoardIds(board)
@@ -232,8 +274,15 @@ export async function createBoardRemote(
   await writeSnapshot({
     user_id: userId,
     last_sync_at: new Date().toISOString(),
-    profile: snap?.profile ?? { name: 'Kullanıcı', avatar: '', monday: true, motion: true, appearance: 'ink' },
+    profile: snap?.profile ?? {
+      name: 'Kullanıcı',
+      avatar: '',
+      monday: true,
+      motion: true,
+      appearance: 'ink',
+    },
     board: created,
+    archives: replaceExisting && snap?.board ? [snap.board, ...(snap.archives ?? [])] : snap?.archives,
     reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
   })
   return created
@@ -259,7 +308,9 @@ export async function queueAndSyncBoardDiff(
       prev.name !== next.name ||
       prev.note !== next.note ||
       prev.color !== next.color ||
-      prev.icon !== next.icon
+      prev.icon !== next.icon ||
+      prev.start !== next.start ||
+      prev.end !== next.end
     ) {
       changes.push({
         change_id: uniqueId(),
@@ -267,7 +318,14 @@ export async function queueAndSyncBoardDiff(
         entity: 'board',
         id: next.id,
         client_updated_at: ts,
-        data: { name: next.name, note: next.note, color: next.color, icon: next.icon },
+        data: {
+          name: next.name,
+          note: next.note,
+          color: next.color,
+          icon: next.icon,
+          start: next.start,
+          end: next.end,
+        },
       })
     }
 
@@ -287,16 +345,13 @@ export async function queueAndSyncBoardDiff(
       br.actions.forEach((act, a) => {
         const pAct = pBr?.actions[a]
         if (!act.id) return
-        const mode = planMode(act)
-        const canonicalMode = mode === 'legacy' ? 'weekly' : mode
         const changedMeta =
           !pAct ||
           pAct.name !== act.name ||
           pAct.note !== act.note ||
-          pAct.target !== act.target ||
-          pAct.start !== act.start ||
-          pAct.once !== act.once ||
-          pAct.weeks !== act.weeks ||
+          pAct.mode !== act.mode ||
+          pAct.repeats !== act.repeats ||
+          pAct.addedOn !== act.addedOn ||
           JSON.stringify(pAct.weekdays) !== JSON.stringify(act.weekdays)
 
         if (changedMeta) {
@@ -309,12 +364,10 @@ export async function queueAndSyncBoardDiff(
             data: {
               name: act.name,
               note: act.note,
-              mode: canonicalMode,
-              target: act.target,
-              weekdays: canonicalMode === 'weekly' ? act.weekdays : [],
-              start_date: act.start,
-              once_date: canonicalMode === 'once' ? act.once : '',
-              weeks: canonicalMode === 'weekly' ? (act.weeks ?? 4) : '',
+              mode: act.mode,
+              repeats: act.repeats,
+              weekdays: act.mode === 'weekdays' ? act.weekdays : [],
+              addedOn: act.addedOn ?? null,
             },
           })
         }
@@ -355,13 +408,11 @@ export async function queueAndSyncBoardDiff(
     last_sync_at: snap?.last_sync_at ?? null,
     profile,
     board: next,
+    archives: snap?.archives,
     reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
   })
 
-  if (navigator.onLine && supabase && changes.length > 0) {
-    const synced = await syncWithServer(userId)
-    return { pendingCount: synced?.pendingCount ?? 0 }
-  }
+  if (changes.length > 0) await flush(userId)
 
   return { pendingCount: (await listOutbox(userId)).length }
 }
@@ -391,24 +442,24 @@ export async function queueAndSyncProfile(
     user_id: userId,
     last_sync_at: snap?.last_sync_at ?? null,
     profile,
-    board,
+    board: board && !board.sample ? { ...board, monday: profile.monday } : null,
+    archives: snap?.archives,
     reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
   })
-  if (navigator.onLine && supabase) {
-    await syncWithServer(userId)
-  }
+  await flush(userId)
 }
 
 export async function queueAndSyncBoardDelete(
   userId: string,
   boardId: string,
   profile: Profile,
+  archive = false,
 ): Promise<void> {
   const ts = new Date().toISOString()
   await enqueueChange({
     change_id: uniqueId(),
     user_id: userId,
-    entity: 'board_delete',
+    entity: archive ? 'board_archive' : 'board_delete',
     id: boardId,
     client_updated_at: ts,
     data: {},
@@ -419,17 +470,13 @@ export async function queueAndSyncBoardDelete(
     last_sync_at: snap?.last_sync_at ?? null,
     profile,
     board: null,
+    archives: archive && snap?.board ? [snap.board, ...(snap.archives ?? [])] : snap?.archives,
     reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
   })
-  if (navigator.onLine && supabase) {
-    await syncWithServer(userId)
-  }
+  await flush(userId)
 }
 
-export async function saveReminderSettings(
-  userId: string,
-  settings: ReminderSettings,
-): Promise<void> {
+export async function saveReminderSettings(userId: string, settings: ReminderSettings): Promise<void> {
   const ts = new Date().toISOString()
   await enqueueChange({
     change_id: uniqueId(),
@@ -438,9 +485,9 @@ export async function saveReminderSettings(
     client_updated_at: ts,
     data: settings,
   })
-  if (navigator.onLine && supabase) {
-    await syncWithServer(userId)
-  }
+  const snap = await readSnapshot(userId)
+  if (snap) await writeSnapshot({ ...snap, reminder_settings: settings })
+  await flush(userId)
 }
 
 // ---------------------------------------------------------------------------
@@ -450,16 +497,17 @@ export async function saveReminderSettings(
 export function findImportableLocalBoard(userId: string): Board | null {
   try {
     if (localStorage.getItem(`mandala-v2-imported-${userId}`)) return null
+    const raw = localStorage.getItem('mandala-v3')
     const rawV2 = localStorage.getItem('mandala-v2')
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2) as Data
-      if (parsed.board && !parsed.board.sample) return parsed.board
-    }
     const rawV1 = localStorage.getItem('mandala-v1')
-    if (rawV1) {
-      const migrated = migrate(JSON.parse(rawV1))
-      if (migrated.board && !migrated.board.sample) return migrated.board
-    }
+    const data: Data | null = raw
+      ? JSON.parse(raw)
+      : rawV2
+        ? upgrade(JSON.parse(rawV2), dateKey())
+        : rawV1
+          ? upgrade(migrate<OldBoard>(JSON.parse(rawV1)), dateKey())
+          : null
+    if (data?.board && !data.board.sample) return data.board
   } catch {
     /* ignore */
   }

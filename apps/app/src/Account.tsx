@@ -165,7 +165,7 @@ export function Account({ route }: { route: Route }) {
     setStatus('')
 
     if (!hasBackend || !supabase) {
-      location.assign(next)
+      location.assign(waiting ? '/sifre-sifirla' : next)
       return
     }
 
@@ -290,9 +290,7 @@ export function Account({ route }: { route: Route }) {
                 />
               </label>
             )}
-            {(login || signup || route === '/sifremi-unuttum') && (
-              <Email value={email} onChange={setEmail} />
-            )}
+            {(login || signup || route === '/sifremi-unuttum') && <Email value={email} onChange={setEmail} />}
             {(login || signup) && <Password value={password} onChange={setPassword} />}
             {signup && <small className="pass-tip">En az 8 karakter kullan.</small>}
             {login && (
@@ -328,7 +326,7 @@ export function Account({ route }: { route: Route }) {
             )}
             {status && <p role="status">{status}</p>}
             <button className="public-cta" type="submit" disabled={busy}>
-              {busy ? 'İşleniyor…' : cta}
+              {busy ? 'İşleniyor…' : waiting && !hasBackend ? 'Şifre yenilemeyi önizle' : cta}
               <ArrowRight />
             </button>
           </form>
@@ -469,6 +467,11 @@ export function AccountPanel({
     setError('')
     setNotice('')
 
+    if (!hasBackend) {
+      if (logout) location.assign('/giris')
+      else setNotice('Önizleme modunda hesap değişiklikleri kaydedilmez.')
+      return
+    }
     if (!user || !supabase) {
       openAuthModal('Hesap ayarlarını değiştirmek için giriş yap.')
       return
@@ -535,7 +538,14 @@ export function AccountPanel({
         setNotice('Hatırlatma tercihleri kaydedildi.')
       } else if (danger) {
         if (!hasPasswordIdentity && !codeSent) {
-          const { error: reauthErr } = await supabase.auth.reauthenticate()
+          if (!user.email) {
+            setError('Doğrulama için hesabında bir e-posta adresi bulunmalı.')
+            return
+          }
+          const { error: reauthErr } = await supabase.auth.signInWithOtp({
+            email: user.email,
+            options: { shouldCreateUser: false },
+          })
           if (reauthErr) {
             setError(localizeAuthError(reauthErr.message))
             return

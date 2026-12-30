@@ -43,27 +43,30 @@ Deno.serve(async (req) => {
 
   // Re-authentication check:
   // - Email/password accounts must verify their current password.
-  // - OAuth-only accounts (e.g. Google) must verify via a 6-digit reauth OTP or recent sign-in.
+  // - OAuth-only accounts (e.g. Google) must verify a fresh email OTP for this user.
   if (hasPasswordIdentity) {
     if (!body.password || !user.email) {
       return jsonResponse({ error: 'password_required' }, 400)
     }
     const verifyClient = createClient(supabaseUrl, anonKey)
-    const { error: signInError } = await verifyClient.auth.signInWithPassword({
+    const { data, error: signInError } = await verifyClient.auth.signInWithPassword({
       email: user.email,
       password: body.password,
     })
-    if (signInError) {
+    if (signInError || data.user?.id !== user.id) {
       return jsonResponse({ error: 'invalid_password' }, 403)
     }
-  } else if (body.reauth_token && user.email) {
+  } else {
+    if (!user.email || typeof body.reauth_token !== 'string' || !/^\d{6}$/.test(body.reauth_token)) {
+      return jsonResponse({ error: 'reauth_code_required' }, 400)
+    }
     const verifyClient = createClient(supabaseUrl, anonKey)
-    const { error: otpError } = await verifyClient.auth.verifyOtp({
+    const { data, error: otpError } = await verifyClient.auth.verifyOtp({
       email: user.email,
       token: body.reauth_token,
       type: 'email',
     })
-    if (otpError) {
+    if (otpError || data.user?.id !== user.id) {
       return jsonResponse({ error: 'invalid_reauth_code' }, 403)
     }
   }

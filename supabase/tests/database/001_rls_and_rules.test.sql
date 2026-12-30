@@ -1,7 +1,7 @@
 -- pgTAP test suite: tenant isolation (RLS), plan quotas, domain rules, LWW sync
 
 begin;
-select plan(20);
+select plan(25);
 
 -- ---------------------------------------------------------------------------
 -- Setup two isolated test users via auth.users
@@ -91,6 +91,8 @@ select ok(
       jsonb_build_object(
         'id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
         'name', 'Yarı Maraton',
+        'start', '2026-12-01',
+        'end', '2026-12-31',
         'branches', jsonb_build_array(
           jsonb_build_object(
             'id', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
@@ -100,10 +102,8 @@ select ok(
                 'id', 'cccccccc-cccc-cccc-cccc-cccccccccccc',
                 'name', '30 dk koşu',
                 'mode', 'count',
-                'target', 2,
-                'weekdays', '[]'::jsonb,
-                'start', '2026-12-01',
-                'once', ''
+                'repeats', 2,
+                'weekdays', '[]'::jsonb
               )
             )
           )
@@ -186,13 +186,13 @@ select is(
               'change_id', 'c1',
               'entity', 'branch',
               'id', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-              'client_updated_at', '2026-12-30T00:00:00Z',
+              'client_updated_at', now() + interval '1 minute',
               'data', jsonb_build_object('name', 'Koşu ve Dayanıklılık')
             ),
             jsonb_build_object(
               'change_id', 'c2',
               'entity', 'profile',
-              'client_updated_at', '2026-12-30T00:00:00Z',
+              'client_updated_at', now() + interval '1 minute',
               'data', jsonb_build_object('timezone', 'Mars/Olympus')
             )
           )
@@ -205,6 +205,27 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
+-- Shared periods and weekly caps
+select is(
+  (api.set_log('cccccccc-cccc-cccc-cccc-cccccccccccc','2026-11-30',true,now(),'2026-12-29'))->>'status',
+  'rejected', 'Reject marks before the goal starts'
+);
+select is(
+  api.push_changes('[{"entity":"action","id":"cccccccc-cccc-cccc-cccc-cccccccccccc","data":{"mode":"weekly","repeats":1}}]')->'results'->0->>'status',
+  'applied', 'Switch to a flexible weekly plan'
+);
+select is(
+  api.set_log('cccccccc-cccc-cccc-cccc-cccccccccccc','2026-12-21',true,now(),'2026-12-29')->>'status',
+  'applied', 'Accept the first weekly mark'
+);
+select is(
+  api.set_log('cccccccc-cccc-cccc-cccc-cccccccccccc','2026-12-22',true,now(),'2026-12-29')->>'status',
+  'rejected', 'Prevent exceeding the weekly cap'
+);
+select is(
+  api.get_board()->>'end', '2026-12-31', 'Board period survives action updates'
+);
+
 -- Switch to Bob: verify strict tenant isolation
 -- ---------------------------------------------------------------------------
 reset role;
