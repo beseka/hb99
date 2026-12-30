@@ -35,9 +35,11 @@ import {
   active,
   actionRatio,
   type OldBoard,
+  blank,
   type Board,
   type Cell,
   type Data,
+  type Profile,
   type Task,
   type Appearance,
 } from './model'
@@ -46,6 +48,20 @@ import { Drawer, Mini, Progress, TaskRows, Activity } from './ui'
 import { BoardView, CellEditor } from './BoardView'
 import { Today, Analytics, Settings, Avatar, ThemePicker, Empty } from './Pages'
 import Setup, { download } from './Setup'
+import { consumePendingIntent, useAuth } from './auth/AuthContext'
+import { AuthDialog } from './auth/AuthDialog'
+import {
+  createBoardRemote,
+  findImportableLocalBoard,
+  loadCachedUserData,
+  markLocalBoardImported,
+  queueAndSyncBoardDelete,
+  queueAndSyncBoardDiff,
+  queueAndSyncProfile,
+  syncWithServer,
+  uploadAvatarFile,
+  type ReminderSettings,
+} from './data/sync'
 
 const currentPage = () =>
   Math.max(
@@ -61,7 +77,19 @@ function legacy(key = 'mandala-v1') {
     return null
   }
 }
-function read(): Data {
+
+function emptyBoard(today = dateKey()): Board {
+  return { ...blank('', today), sample: true }
+}
+
+function emptyData(today = dateKey()): Data {
+  return {
+    profile: { name: 'Misafir', avatar: '', monday: true, motion: true, appearance: 'ink' },
+    board: emptyBoard(today),
+  }
+}
+
+function readGuest(): Data {
   try {
     const saved = localStorage.getItem(storageKey)
     if (saved) return JSON.parse(saved)
@@ -74,10 +102,19 @@ function read(): Data {
   }
   return seed(dateKey())
 }
-type Panel = { kind: 'cell'; cell: Cell } | { kind: 'settings' | 'manage' | 'search' | 'help' | 'theme' }
+
+type Panel =
+  { kind: 'cell'; cell: Cell } | { kind: 'settings' | 'manage' | 'search' | 'help' | 'theme' | 'import' }
 
 export default function App() {
-  const [data, set] = useState(read)
+  const { hasBackend, user, openAuthModal } = useAuth()
+  const [data, set] = useState<Data>(() => (hasBackend ? emptyData() : readGuest()))
+  const [reminders, setReminders] = useState<ReminderSettings>({
+    daily_enabled: true,
+    daily_time: '09:00',
+    weekly_summary: false,
+  })
+  const [importCandidate, setImportCandidate] = useState<Board | null>(null)
   const [today, setToday] = useState(dateKey)
   const [page, setPage] = useState(currentPage)
   const [settingUp, setup] = useState(() => location.pathname === setupPath)
@@ -89,6 +126,8 @@ export default function App() {
   const [query, search] = useState('')
   const [message, notify] = useState('')
   const [error, fail] = useState(false)
+  const uid = user?.id
+
   const { board, profile } = data
   const title = settingUp ? 'Pano kurulumu' : pages[page]
   const items = tasks(board ? [board] : [])
@@ -108,6 +147,7 @@ export default function App() {
     confirm(false)
     previewTheme(undefined)
   }
+
   function go(n: number, setupMode = false, record = true) {
     const url = setupMode ? setupPath : paths[n]
     if (record && location.pathname !== url) history.pushState(null, '', url)
@@ -119,43 +159,198 @@ export default function App() {
     expand(false)
     window.scrollTo(0, 0)
   }
+
   function start() {
     go(0, true)
   }
+
   useEffect(() => {
     const back = () => go(currentPage(), location.pathname === setupPath, false)
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
+
+  // Hydrate authenticated user from IndexedDB + Supabase, replay pending guest intent,
+  // and check for legacy localStorage boards to offer import.
+  useEffect(() => {
+    if (!hasBackend) return
+    if (!uid) {
+      setImportCandidate(null)
+      close()
+      set(emptyData())
+      return
+    }
+    set(emptyData())
+
+    let cancelled = false
+    ;(async () => {
+      const cached = await loadCachedUserData(uid)
+      if (!cancelled && cached) {
+        set(cached.data)
+        setReminders(cached.reminderSettings)
+      }
+
+      if (cancelled) return
+      const fresh = await syncWithServer(uid)
+      if (cancelled) return
+      fail(false)
+      const serverHasBoard = Boolean(fresh?.data.board)
+      let currentData = fresh?.data ?? cached?.data ?? emptyData()
+      if (fresh) {
+        set(currentData)
+        setReminders(fresh.reminderSettings)
+        if (fresh.rejectedReasons.length > 0) {
+          notify('Bazı çevrimdışı değişiklikler sunucu kuralına uymadığı için uygulanamadı.')
+        }
+      }
+
+      // Replay any pending guest action stored before login / Google redirect
+      const intent = consumePendingIntent()
+      if (serverHasBoard && (intent?.kind === 'create_board' || intent?.kind === 'save_board')) {
+        go(1)
+        notify('Hesabında zaten bir pano var. Yeni bir hedef için Pano yönetimini aç.')
+        return
+      }
+      if (intent) {
+        try {
+          if (intent.kind === 'create_board' || intent.kind === 'save_board') {
+            const created = await createBoardRemote(uid, intent.board as Board, false)
+            if (cancelled) return
+            set({ ...currentData, board: created })
+            go(1)
+            notify('Panon hesabına kaydedildi.')
+          } else if (intent.kind === 'save_profile') {
+            const nextProfile = intent.profile as Profile
+            await queueAndSyncProfile(uid, nextProfile, currentData.board)
+            currentData = {
+              ...currentData,
+              profile: nextProfile,
+              board: currentData.board && { ...currentData.board, monday: nextProfile.monday },
+            }
+            set(currentData)
+            notify('Ayarlar kaydedildi.')
+          } else if (intent.kind === 'delete_board') {
+            await queueAndSyncBoardDelete(uid, intent.boardId, currentData.profile)
+            currentData = { ...currentData, board: null }
+            set(currentData)
+            go(0)
+            notify('Pano silindi.')
+          }
+        } catch {
+          notify('Bekleyen işlem tamamlanamadı; lütfen tekrar dene.')
+        }
+        return
+      }
+
+      // Offer importing an older localStorage board if the user has no cloud board yet
+      if (!serverHasBoard) {
+        const localBoard = findImportableLocalBoard(uid)
+        if (localBoard) {
+          setImportCandidate(localBoard)
+          show({ kind: 'import' })
+        }
+      }
+    })().catch(() => {
+      if (!cancelled) fail(true)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [hasBackend, uid])
+
+  // Auto-sync offline outbox when browser comes back online
+  useEffect(() => {
+    if (!hasBackend || !uid) return
+    let active = true
+    const onOnline = () =>
+      syncWithServer(uid)
+        .then((fresh) => {
+          if (active && fresh) {
+            set(fresh.data)
+            fail(false)
+            setReminders(fresh.reminderSettings)
+            notify(
+              fresh.rejectedReasons.length
+                ? 'Bazı değişiklikler sunucu tarafından kabul edilmedi.'
+                : 'Çevrimdışı değişiklikler senkronlandı.',
+            )
+          }
+        })
+        .catch(() => {
+          if (active) fail(true)
+        })
+    window.addEventListener('online', onOnline)
+    return () => {
+      active = false
+      window.removeEventListener('online', onOnline)
+    }
+  }, [hasBackend, uid])
+
+  // Persist to localStorage only when running without backend
+  useEffect(() => {
+    if (hasBackend) return
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(data))
+      fail(false)
+    } catch {
+      fail(true)
+    }
+  }, [data, hasBackend])
+
   function saveBoard(b: Board) {
     b.name = b.name.trim()
+    if (hasBackend && !user) {
+      openAuthModal('Değişikliklerini kaydetmek için giriş yap veya hesap oluştur.', {
+        kind: 'save_board',
+        board: b,
+      })
+      return
+    }
+    const prevBoard = board
     if (panel?.kind === 'cell' && panel.cell.b !== undefined && panel.cell.a !== undefined)
       reportProgress(b, panel.cell.b)
-    set({ ...data, board: b })
+    const nextBoard: Board = hasBackend ? { ...b, sample: undefined } : b
+    set({ ...data, board: nextBoard })
     close()
+    if (hasBackend && user) {
+      if (!prevBoard || prevBoard.sample) {
+        createBoardRemote(user.id, nextBoard, false)
+          .then((created) => set((cur) => ({ ...cur, board: created })))
+          .catch(() => fail(true))
+      } else {
+        queueAndSyncBoardDiff(user.id, prevBoard, nextBoard, profile).catch(() => fail(true))
+      }
+    }
   }
+
   function tick(t: Task, d = today) {
     if (!canMark(t.action, t.board, d, today)) return
     const b = structuredClone(t.board)
     toggle(b.branches[t.b].actions[t.a], b, d, today)
     saveBoard(b)
-    reportProgress(b, t.b)
+    if (!hasBackend || user) reportProgress(b, t.b)
   }
+
   function edit(t: Task) {
     show({ kind: 'cell', cell: { b: t.b, a: t.a } })
   }
+
   function openSearch() {
     search('')
     show({ kind: 'search' })
   }
+
   function manage() {
     close()
     show({ kind: 'manage' })
   }
+
   function openBlock(i: number) {
     go(1)
     setFocus(i)
   }
+
   function reportProgress(b: Board, i: number) {
     const branch = b.branches[i]
     notify(
@@ -168,23 +363,18 @@ export default function App() {
         precise(boardRatio(b)),
     )
   }
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(data))
-      fail(false)
-    } catch {
-      fail(true)
-    }
-  }, [data])
+
   useEffect(() => {
     const timer = setInterval(() => setToday(dateKey()), 20000)
     return () => clearInterval(timer)
   }, [])
+
   useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => notify(''), 2300)
     return () => clearTimeout(timer)
   }, [message])
+
   useEffect(() => {
     document.title = title + ' · Mandala'
     const handler = (e: KeyboardEvent) => {
@@ -216,6 +406,7 @@ export default function App() {
       : []
   const appearance = preview ?? profile.appearance ?? 'ink'
   const personal = board && !board.sample
+
   return (
     <div
       className={'app' + (full ? ' fullscreen' : '') + (profile.motion ? '' : ' still')}
@@ -265,14 +456,23 @@ export default function App() {
             >
               <CircleHelp />
             </button>
-            <button
-              className="profile"
-              aria-label="Profil ve ayarlar"
-              onClick={() => show({ kind: 'settings' })}
-            >
-              <Avatar profile={profile} />
-              <ChevronDown />
-            </button>
+            {hasBackend && !user ? (
+              <button
+                className="secondary"
+                onClick={() => openAuthModal('Hesabına giriş yap veya ücretsiz kayıt ol.')}
+              >
+                Giriş yap
+              </button>
+            ) : (
+              <button
+                className="profile"
+                aria-label="Profil ve ayarlar"
+                onClick={() => show({ kind: 'settings' })}
+              >
+                <Avatar profile={profile} />
+                <ChevronDown />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -287,8 +487,26 @@ export default function App() {
               today={today}
               monday={profile.monday}
               close={() => go(0)}
-              create={(b) => {
-                set({ ...data, board: b, archives: archived() })
+              create={async (b) => {
+                if (hasBackend && !user) {
+                  openAuthModal('Panonu kaydetmek için giriş yap veya hesap oluştur.', {
+                    kind: 'create_board',
+                    board: b,
+                  })
+                  return
+                }
+                if (hasBackend && user) {
+                  try {
+                    const created = await createBoardRemote(user.id, b, Boolean(personal))
+                    set({ ...data, archives: archived(), board: created })
+                    go(1)
+                    notify('Panon hazır. Düzenlemek için bir kare seç.')
+                  } catch {
+                    notify('Pano oluşturulamadı. İnternet bağlantını kontrol et.')
+                  }
+                  return
+                }
+                set({ ...data, archives: archived(), board: b })
                 go(1)
                 notify('Panon hazır. Düzenlemek için bir kare seç.')
               }}
@@ -369,6 +587,10 @@ export default function App() {
                               <button
                                 className="secondary"
                                 onClick={() => {
+                                  if (uid)
+                                    queueAndSyncBoardDelete(uid, board.id, profile, true).catch(() =>
+                                      fail(true),
+                                    )
                                   set({ ...data, archives: archived(), board: null })
                                   notify('Pano arşivlendi')
                                 }}
@@ -390,9 +612,8 @@ export default function App() {
                           <div className="goal-summary">
                             <div className="goal-label">
                               <span className="eyebrow">Ana hedef</span>
-                              {board.sample && <span>Örnek pano</span>}
                             </div>
-                            <h2>{board.name}</h2>
+                            <h2>{board.name || 'Ana hedefini belirle'}</h2>
                             <div className="line">
                               <span>Genel ilerleme</span>
                               <strong title={precise(boardRatio(board))}>{percent(boardRatio(board))}</strong>
@@ -558,10 +779,24 @@ export default function App() {
           preview={previewTheme}
           manage={manage}
           close={close}
+          reminders={reminders}
+          onRemindersSaved={setReminders}
+          isAuthenticated={Boolean(user)}
+          onAvatarFile={user ? (file) => uploadAvatarFile(user.id, file) : undefined}
           save={(p) => {
+            if (hasBackend && !user) {
+              openAuthModal('Profil ayarlarını kaydetmek için giriş yap.', {
+                kind: 'save_profile',
+                profile: p,
+              })
+              return
+            }
             set({ ...data, profile: p, board: board ? { ...board, monday: p.monday } : null })
             close()
             notify('Ayarlar kaydedildi')
+            if (hasBackend && user) {
+              queueAndSyncProfile(user.id, p, board).catch(() => fail(true))
+            }
           }}
         />
       )}
@@ -569,9 +804,17 @@ export default function App() {
         <Drawer title="Tema" close={close}>
           <ThemePicker
             value={appearance}
-            pick={(id) => set({ ...data, profile: { ...profile, appearance: id } })}
+            pick={(id) => {
+              const nextProfile = { ...profile, appearance: id }
+              set({ ...data, profile: nextProfile })
+              if (hasBackend && user) {
+                queueAndSyncProfile(user.id, nextProfile, board).catch(() => fail(true))
+              }
+            }}
           />
-          <p>Tema ve kapak görseli bu tarayıcıda hatırlanır.</p>
+          <p>
+            {user ? 'Tema tercihin hesabına kaydedilir.' : 'Tema ve kapak görseli bu tarayıcıda hatırlanır.'}
+          </p>
         </Drawer>
       )}
       {panel?.kind === 'manage' && (
@@ -628,19 +871,77 @@ export default function App() {
               </button>
             )}
           </div>
-          {ask && (
+          {ask && board && (
             <div className="warning">
               Pano ve kayıtları kalıcı olarak silinecek.
               <button
                 onClick={() => {
+                  if (hasBackend && !user) {
+                    openAuthModal('Panoyu silmek için giriş yap.', {
+                      kind: 'delete_board',
+                      boardId: board.id,
+                    })
+                    return
+                  }
+                  const deletedId = board.id
+                  const wasPersisted = !board.sample
                   set({ ...data, board: null })
                   go(0)
+                  if (hasBackend && user && wasPersisted) {
+                    queueAndSyncBoardDelete(user.id, deletedId, profile).catch(() => fail(true))
+                  }
                 }}
               >
                 Evet, panoyu sil
               </button>
             </div>
           )}
+        </Drawer>
+      )}
+      {panel?.kind === 'import' && importCandidate && user && (
+        <Drawer
+          title="Yerel panonu aktar"
+          close={() => {
+            markLocalBoardImported(user.id)
+            setImportCandidate(null)
+            close()
+          }}
+          footer={
+            <>
+              <button
+                className="secondary"
+                onClick={() => {
+                  markLocalBoardImported(user.id)
+                  setImportCandidate(null)
+                  close()
+                }}
+              >
+                Hayır, kalsın
+              </button>
+              <button
+                className="primary"
+                onClick={async () => {
+                  try {
+                    const created = await createBoardRemote(user.id, importCandidate, false)
+                    markLocalBoardImported(user.id)
+                    set({ ...data, board: created })
+                    setImportCandidate(null)
+                    close()
+                    notify('Yerel panon hesabına aktarıldı.')
+                  } catch {
+                    notify('Aktarım başarısız oldu. Tekrar dene.')
+                  }
+                }}
+              >
+                Hesabıma aktar
+              </button>
+            </>
+          }
+        >
+          <p>
+            Bu tarayıcıda daha önceden oluşturduğun <strong>{importCandidate.name}</strong> panosunu bulduk.
+            Hesabına aktarmak ister misin?
+          </p>
         </Drawer>
       )}
       {panel?.kind === 'search' && (
@@ -723,6 +1024,7 @@ export default function App() {
           </p>
         </Drawer>
       )}
+      <AuthDialog />
       {message && (
         <div className="toast" role="status">
           <Check />
@@ -734,7 +1036,7 @@ export default function App() {
       )}
       {error && (
         <div className="toast" role="alert">
-          Tarayıcı depolamasına yazılamadı. Değişiklikler geçici.
+          Değişiklikler kaydedilemedi. Bağlantını kontrol et.
         </div>
       )}
     </div>

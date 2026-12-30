@@ -1,6 +1,6 @@
 import type { Appearance } from '@mandala/content'
 export type { Appearance }
-export type Item = { name: string; note: string; logs: string[] }
+export type Item = { id?: string; name: string; note: string; logs: string[]; clientUpdatedAt?: string }
 export type Mode = 'daily' | 'weekdays' | 'weekly' | 'count' | 'once'
 export type Action = Item & {
   mode: Mode
@@ -16,9 +16,11 @@ export type Board = Item &
 export type Profile = {
   name: string
   avatar: string
+  avatarPath?: string
   monday: boolean
   motion: boolean
   appearance?: Appearance
+  timezone?: string
 }
 export type Data = { profile: Profile; board: Board | null; archives?: Board[] }
 export function migrate<T extends { sample?: boolean }>(old: { profile: Profile; boards: T[] }) {
@@ -227,8 +229,14 @@ export const emptyAction = (addedOn?: string): Action => ({
   weekdays: [],
   addedOn,
 })
-export const uniqueId = () =>
-  crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+export function uniqueId() {
+  if (crypto.randomUUID) return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
 export function blank(name: string, today: string, monday = true): Board {
   return {
     ...item(name),
@@ -279,6 +287,7 @@ export function upgrade(old: { profile: Profile; board: OldBoard | null }, today
               ? a.start
               : undefined
           return {
+            id: a.id,
             name,
             logs: [...logs],
             note,

@@ -1,7 +1,9 @@
+import { hasBackend } from './lib/supabase'
 import { themes } from '@mandala/content'
 import ink from '@mandala/ui/assets/ink.png?url'
 import { useState } from 'react'
 import { AccountPanel } from './Account'
+import { browserTimezone, type ReminderSettings } from './data/sync'
 import {
   ChevronLeft,
   ChevronRight,
@@ -283,24 +285,54 @@ export function Settings({
   save,
   manage,
   preview,
+  reminders,
+  onRemindersSaved,
+  onAvatarFile,
+  isAuthenticated,
 }: {
   profile: Profile
   close: () => void
   save: (p: Profile) => void
   manage: () => void
   preview: (id: Appearance) => void
+  reminders?: ReminderSettings
+  onRemindersSaved?: (r: ReminderSettings) => void
+  onAvatarFile?: (file: File) => Promise<{ path: string; url: string }>
+  isAuthenticated?: boolean
 }) {
   const [p, set] = useState(profile)
   const [section, change] = useState<'security' | 'reminders' | 'logout'>()
   const [err, error] = useState('')
-  if (section) return <AccountPanel section={section} back={() => change(undefined)} close={close} />
+  const [uploading, setUploading] = useState(false)
+  const detectedTz = browserTimezone()
+  const tzList = Array.from(
+    new Set([
+      detectedTz,
+      p.timezone || 'Europe/Istanbul',
+      'Europe/Istanbul',
+      'Europe/London',
+      'Europe/Berlin',
+      'America/New_York',
+      'UTC',
+    ]),
+  )
+  if (section)
+    return (
+      <AccountPanel
+        section={section}
+        back={() => change(undefined)}
+        close={close}
+        reminders={reminders}
+        onRemindersSaved={onRemindersSaved}
+      />
+    )
   return (
     <Drawer
       title="Profil ve ayarlar"
       close={close}
       footer={
         <button
-          disabled={!p.name.trim()}
+          disabled={!p.name.trim() || uploading}
           className="primary"
           onClick={() => save({ ...p, name: p.name.trim() })}
         >
@@ -311,21 +343,34 @@ export function Settings({
       <div className="profile-edit">
         <Avatar profile={p} />
         <label className="secondary">
-          Fotoğraf seç
+          {uploading ? 'Yükleniyor…' : 'Fotoğraf seç'}
           <input
             hidden
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => {
+            onChange={async (e) => {
               const file = e.target.files?.[0]
               if (!file) return
-              if (file.size > 1000000 || !/^image\/(png|jpeg|webp)$/.test(file.type)) {
-                error('En fazla 1 MB boyutunda PNG, JPG veya WebP seç.')
+              if (file.size > 2097152 || !/^image\/(png|jpeg|webp)$/.test(file.type)) {
+                error('En fazla 2 MB boyutunda PNG, JPG veya WebP seç.')
+                return
+              }
+              if (onAvatarFile && isAuthenticated) {
+                setUploading(true)
+                error('')
+                try {
+                  const res = await onAvatarFile(file)
+                  set((cur) => ({ ...cur, avatar: res.url, avatarPath: res.path }))
+                } catch {
+                  error('Fotoğraf yüklenemedi.')
+                } finally {
+                  setUploading(false)
+                }
                 return
               }
               const reader = new FileReader()
               reader.onload = () => {
-                set((p) => ({ ...p, avatar: String(reader.result) }))
+                set((cur) => ({ ...cur, avatar: String(reader.result) }))
                 error('')
               }
               reader.readAsDataURL(file)
@@ -333,7 +378,7 @@ export function Settings({
           />
         </label>
         {p.avatar && (
-          <button className="text" onClick={() => set({ ...p, avatar: '' })}>
+          <button className="text" onClick={() => set({ ...p, avatar: '', avatarPath: '' })}>
             Kaldır
           </button>
         )}
@@ -374,23 +419,35 @@ export function Settings({
           { id: '0', title: 'Pazar' },
         ]}
       />
+      <Select
+        title="Saat dilimi"
+        value={p.timezone || detectedTz}
+        change={(tz) => set({ ...p, timezone: tz })}
+        options={tzList.map((tz) => ({ id: tz, title: tz }))}
+      />
       <label className="toggle">
         <input type="checkbox" checked={p.motion} onChange={() => set({ ...p, motion: !p.motion })} />
         Geçiş animasyonları
       </label>
       <div>
-        <h4>Yerel veriler</h4>
+        <h4>{isAuthenticated ? 'Bulut ve çevrimdışı senkron' : 'Misafir modu'}</h4>
         <p>
-          Profilin ve panon yalnızca bu tarayıcıda saklanır. Site verilerini silersen kayıtların da silinir.
+          {isAuthenticated
+            ? 'Verilerin hesabına güvenle senkronlanır. İnternet yokken yaptığın değişiklikler bağlantı gelince otomatik gönderilir.'
+            : !hasBackend
+              ? 'Değişikliklerin yalnızca bu tarayıcıya kaydedilir.'
+              : 'Şu an misafir modundasın. Değişikliklerini kaydetmek için giriş yapman istenir.'}
         </p>
       </div>
       <button className="secondary" onClick={manage}>
         Pano yönetimi
       </button>
-      <button className="text danger" onClick={() => change('logout')}>
-        <LogOut />
-        Çıkış yap
-      </button>
+      {(isAuthenticated || !hasBackend) && (
+        <button className="text danger" onClick={() => change('logout')}>
+          <LogOut />
+          Çıkış yap
+        </button>
+      )}
     </Drawer>
   )
 }

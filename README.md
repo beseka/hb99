@@ -1,6 +1,6 @@
 # Mandala
 
-İki bağımsız frontend aynı pnpm çalışma alanında bulunur. Tanıtım sitesi Astro ile statik HTML üretir. Örnek pano, ürün tanıtımı ve tema seçici React bileşenleridir. Hesap ekranları ve kişisel pano ayrı bir React ve Vite uygulamasıdır. Backend yoktur.
+İki bağımsız frontend aynı pnpm çalışma alanında bulunur. Tanıtım sitesi Astro ile statik HTML üretir. Örnek pano, ürün tanıtımı ve tema seçici React bileşenleridir. Hesap ekranları ve kişisel pano ayrı bir React ve Vite uygulamasıdır. Hesap ve eşitleme özellikleri için isteğe bağlı Supabase desteği vardır.
 
 ## Yerel geliştirme
 
@@ -47,7 +47,15 @@ Tanıtım sitesinde statik dosya sunumu yeterlidir. Uygulamada dosya olarak bulu
 
 Tanıtım sitesindeki eski `/app`, `/app/pano` gibi adresler ve hesap bağlantıları uygulama alan adına yönlendirilir. Uygulama da eski `/app` önekini tanır. Yerelde eski panoyu görmek için önceden kullandığınız ana makine adını ve 5174 portunu koruyun. Alan adı değişirse tarayıcı kayıtları otomatik taşınmaz.
 
-Hesap sayfaları yalnızca arayüz önizlemesidir. Boş form ile sonraki adımı görebilirsin. Formlar kimlik bilgilerini kaydetmez veya sunucuya göndermez. Gerçek şifre kullanma. Doğrulama, oturum açma ve kapatma, hesap değişiklikleri, silme ve hatırlatmalar için sunucu entegrasyonu yoktur. Çıkış düğmesi yalnızca giriş sayfasına döner. Uygulama yolları herkese açık kalır.
+Supabase değişkenleri boşsa uygulama yerel verilerle açılır. Hesap formları önizleme olarak çalışır. Bu modda gerçek şifre kullanmayın.
+
+## Supabase kurulumu
+
+1. Yerel kurulumda `supabase/.env.example` örneğindeki Google OAuth değişkenlerini tanımlayın veya yerel Google sağlayıcısını devre dışı bırakın. Supabase CLI ile `supabase start` çalıştırın. Mevcut bir projede eksik geçişleri sırayla uygulayın. `20261230000200` ve `20261230000300` ayrı işlemlerde ve yeni uygulama sürümünden önce uygulanmalıdır.
+2. `apps/app/.env.local` içinde `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` değerlerini ayarlayın. İstemciye yalnızca herkese açık anahtar verin. Supabase Data API ayarlarında `api` şemasını ve Auth ayarlarında uygulamanın yönlendirme adreslerini tanımlayın. Yerel değerler `supabase/config.toml` içinde bulunur.
+3. E-posta şablonları `supabase/templates` altında, hesap silme ve hatırlatma işlevleri `supabase/functions` altındadır. Uzak ortam için ayrıca yapılandırılıp dağıtılmaları gerekir. Yerel veritabanı testlerini `supabase test db` ile çalıştırabilirsiniz.
+
+Oturum açıldığında pano ve arşivler hesaptan yüklenir. IndexedDB önbelleği ve bekleyen değişiklikler kullanıcıya özeldir. Yeni bir pano oluşturmak için bağlantı gerekir. Mevcut pano üzerinde çevrimdışı yapılan değişiklikler bağlantı geri geldiğinde gönderilir. Hesapta pano yoksa daha önce tarayıcıda kaydedilen kişisel panoyu aktarma seçeneği sunulur.
 
 Tanıtım sayfasındaki örnekte yalnızca alt hedef seçip ilgili eylemleri görebilirsin. Bu seçim kaydedilmez. Görsellerin kaynağı `tests/marketing.mjs` ile yerel örnek verilerden alınan ekran görüntüleridir.
 
@@ -78,7 +86,7 @@ Yalnızca eylemler işaretlenebilir. Ana hedef ve alt hedefler ilerleme özetidi
 
 ## Yerel veriler
 
-Veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. JSON indirme dışa aktarma içindir. Otomatik içe aktarma, sunucu ve cihazlar arası eşitleme yoktur. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
+Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. JSON indirme dışa aktarma içindir. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
 
 ## Doğrulama
 

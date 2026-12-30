@@ -1,6 +1,6 @@
 import { Brand } from '@mandala/ui'
 import { origin, setupPath, type accountPaths } from '@mandala/config'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,8 +15,14 @@ import {
   LogOut,
 } from 'lucide-react'
 import { Drawer } from './ui'
+import { hasBackend, supabase } from './lib/supabase'
+import { localizeAuthError, useAuth } from './auth/AuthContext'
+import { GoogleIcon } from './auth/AuthDialog'
+import { clearUserCache } from './data/idb'
+import { saveReminderSettings, type ReminderSettings } from './data/sync'
 
 const webUrl = origin(import.meta.env.VITE_WEB_URL, import.meta.env.PROD, 'web')
+
 export const accountPages = {
   '/giris': ['Tekrar hoş geldin', 'Hedeflerine kaldığın yerden devam et.', 'Giriş yap', '/'],
   '/kayit': [
@@ -46,8 +52,8 @@ export const accountPages = {
   '/sifre-baglantisi': [
     'E-postanı kontrol et',
     'Bu adrese bağlı bir hesap varsa şifre yenileme bağlantısı gelen kutunda görünecek. Spam klasörünü de kontrol edebilirsin.',
-    'Yeni şifre ekranını gör',
-    '/sifre-sifirla',
+    'Giriş ekranına dön',
+    '/giris',
   ],
   '/sifre-sifirla': [
     'Yeni şifreni belirle',
@@ -70,13 +76,28 @@ export const accountPages = {
 } as const satisfies Record<(typeof accountPaths)[number], readonly [string, string, string, string]>
 
 type Route = keyof typeof accountPages
-export function Password({ label = 'Şifre' }: { label?: string }) {
+
+export function Password({
+  label = 'Şifre',
+  value,
+  onChange,
+}: {
+  label?: string
+  value?: string
+  onChange?: (v: string) => void
+}) {
   const [visible, set] = useState(false)
   return (
     <div className="pass">
       <label>
         {label}
-        <input autoComplete="off" type={visible ? 'text' : 'password'} placeholder="••••••••" />
+        <input
+          autoComplete="off"
+          type={visible ? 'text' : 'password'}
+          placeholder="••••••••"
+          value={value}
+          onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        />
       </label>
       <button
         type="button"
@@ -89,28 +110,149 @@ export function Password({ label = 'Şifre' }: { label?: string }) {
     </div>
   )
 }
-function Email({ label = 'E-posta adresi' }: { label?: string }) {
+
+function Email({
+  label = 'E-posta adresi',
+  value,
+  onChange,
+}: {
+  label?: string
+  value?: string
+  onChange?: (v: string) => void
+}) {
   return (
     <label>
       {label}
-      <input type="email" placeholder="ad@ornek.com" autoComplete="off" />
+      <input
+        type="email"
+        placeholder="ad@ornek.com"
+        autoComplete="email"
+        value={value}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+      />
     </label>
   )
 }
+
 export function Account({ route }: { route: Route }) {
   const [title, copy, cta, next] = accountPages[route]
   const login = route === '/giris',
     signup = route === '/kayit',
     verify = route === '/eposta-dogrula',
     waiting = route === '/sifre-baglantisi'
-  const [again, sent] = useState(false)
   const done = route === '/hesap-hazir' || route === '/sifre-yenilendi'
+
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState(() => sessionStorage.getItem('mandala-auth-email') ?? '')
+  const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    const reset = () => setBusy(false)
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
+
   document.title = title + ' · Mandala'
-  // Visual prototype only. Inputs have no form names and never leave this page.
-  function submit(e: FormEvent) {
+
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    location.assign(next)
+    setError('')
+    setStatus('')
+
+    if (!hasBackend || !supabase) {
+      location.assign(waiting ? '/sifre-sifirla' : next)
+      return
+    }
+
+    setBusy(true)
+    try {
+      if (login) {
+        const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (err) {
+          setError(localizeAuthError(err.message))
+          return
+        }
+        location.assign('/')
+      } else if (signup) {
+        if (password.length < 8) {
+          setError('Şifre en az 8 karakter olmalı.')
+          return
+        }
+        const { data, error: err } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: fullName.trim() } },
+        })
+        if (err) {
+          setError(localizeAuthError(err.message))
+          return
+        }
+        sessionStorage.setItem('mandala-auth-email', email.trim())
+        location.assign(data.session ? '/hesap-hazir' : '/eposta-dogrula')
+      } else if (verify) {
+        const { error: err } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: code.trim(),
+          type: 'signup',
+        })
+        if (err) {
+          setError(localizeAuthError(err.message))
+          return
+        }
+        sessionStorage.removeItem('mandala-auth-email')
+        location.assign('/hesap-hazir')
+      } else if (route === '/sifremi-unuttum') {
+        const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: location.origin + '/sifre-sifirla',
+        })
+        if (err) {
+          setError(localizeAuthError(err.message))
+          return
+        }
+        sessionStorage.setItem('mandala-auth-email', email.trim())
+        location.assign('/sifre-baglantisi')
+      } else if (route === '/sifre-sifirla') {
+        if (password.length < 8) {
+          setError('Şifre en az 8 karakter olmalı.')
+          return
+        }
+        if (password !== password2) {
+          setError('Şifreler eşleşmiyor.')
+          return
+        }
+        const { error: err } = await supabase.auth.updateUser({ password })
+        if (err) {
+          setError(localizeAuthError(err.message))
+          return
+        }
+        location.assign('/sifre-yenilendi')
+      } else {
+        location.assign(next)
+      }
+    } finally {
+      setBusy(false)
+    }
   }
+
+  async function google() {
+    if (!supabase) return
+    setError('')
+    setBusy(true)
+    const { error: err } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + '/' },
+    })
+    if (err) {
+      setError(localizeAuthError(err.message))
+      setBusy(false)
+    }
+  }
+
   return (
     <main className="app account-page">
       <div className="account-left">
@@ -122,22 +264,38 @@ export function Account({ route }: { route: Route }) {
             {!title.endsWith('?') && <span>.</span>}
           </h1>
           <p>{copy}</p>
+
+          {(login || signup) && hasBackend && (
+            <button
+              type="button"
+              className="secondary"
+              style={{ width: '100%', justifyContent: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}
+              disabled={busy}
+              onClick={google}
+            >
+              <GoogleIcon />
+              Google ile devam et
+            </button>
+          )}
+
           <form onSubmit={submit} autoComplete="off" noValidate>
             {signup && (
               <label>
                 Ad ve soyad
-                <input placeholder="Adın ve soyadın" autoComplete="off" />
+                <input
+                  placeholder="Adın ve soyadın"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
               </label>
             )}
-            {(login || signup || route === '/sifremi-unuttum') && <Email />}
-            {(login || signup) && <Password />}
+            {(login || signup || route === '/sifremi-unuttum') && <Email value={email} onChange={setEmail} />}
+            {(login || signup) && <Password value={password} onChange={setPassword} />}
             {signup && <small className="pass-tip">En az 8 karakter kullan.</small>}
             {login && (
               <div className="line login-options">
-                <label className="toggle">
-                  <input type="checkbox" />
-                  Beni hatırla
-                </label>
+                <span />
                 <a href="/sifremi-unuttum">Şifremi unuttum</a>
               </div>
             )}
@@ -148,19 +306,27 @@ export function Account({ route }: { route: Route }) {
                   className="verify-code"
                   maxLength={6}
                   inputMode="numeric"
-                  autoComplete="off"
+                  autoComplete="one-time-code"
                   placeholder="000000"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
                 />
               </label>
             )}
             {route === '/sifre-sifirla' && (
               <>
-                <Password label="Yeni şifre" />
-                <Password label="Yeni şifreyi tekrarla" />
+                <Password label="Yeni şifre" value={password} onChange={setPassword} />
+                <Password label="Yeni şifreyi tekrarla" value={password2} onChange={setPassword2} />
               </>
             )}
-            <button className="public-cta" type="submit">
-              {cta}
+            {error && (
+              <p className="danger" role="alert">
+                {error}
+              </p>
+            )}
+            {status && <p role="status">{status}</p>}
+            <button className="public-cta" type="submit" disabled={busy}>
+              {busy ? 'İşleniyor…' : waiting && !hasBackend ? 'Şifre yenilemeyi önizle' : cta}
               <ArrowRight />
             </button>
           </form>
@@ -176,9 +342,30 @@ export function Account({ route }: { route: Route }) {
           )}
           {(verify || waiting) && (
             <div className="resend">
-              <button onClick={() => sent(true)}>Tekrar gönder</button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!supabase || !email) return
+                  setBusy(true)
+                  setError('')
+                  if (verify) {
+                    const { error: err } = await supabase.auth.resend({ type: 'signup', email })
+                    if (err) setError(localizeAuthError(err.message))
+                    else setStatus('Doğrulama kodu tekrar gönderildi.')
+                  } else {
+                    const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+                      redirectTo: location.origin + '/sifre-sifirla',
+                    })
+                    if (err) setError(localizeAuthError(err.message))
+                    else setStatus('Sıfırlama bağlantısı tekrar gönderildi.')
+                  }
+                  setBusy(false)
+                }}
+              >
+                Tekrar gönder
+              </button>
               <a href={verify ? '/kayit' : '/sifremi-unuttum'}>E-posta adresini değiştir</a>
-              {again && <small role="status">Önizleme modunda e-posta gönderilmez.</small>}
             </div>
           )}
           {!login && !signup && !done && (
@@ -187,7 +374,9 @@ export function Account({ route }: { route: Route }) {
               Girişe dön
             </a>
           )}
-          <small className="prototype">Önizleme · Hesap işlemleri etkin değil. Gerçek şifreni girme.</small>
+          {!hasBackend && (
+            <small className="prototype">Önizleme · Hesap işlemleri etkin değil. Gerçek şifreni girme.</small>
+          )}
         </div>
         <div className="auth-links">
           <a href={webUrl}>
@@ -214,28 +403,173 @@ const headings = {
   remove: 'Hesabı sil',
   sessions: 'Açık oturumlar',
 }
+
 export function AccountPanel({
   section,
   close,
   back,
+  reminders,
+  onRemindersSaved,
 }: {
   section: Section
   close: () => void
   back: () => void
+  reminders?: ReminderSettings
+  onRemindersSaved?: (r: ReminderSettings) => void
 }) {
+  const { user, signOut, openAuthModal } = useAuth()
   const [page, set] = useState<keyof typeof headings>(section)
-  const [notice, show] = useState(false)
-  const [code, requestCode] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [confirm, allow] = useState(false)
+
+  // Form fields
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [newPassword2, setNewPassword2] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
+
+  // Reminders state
+  const [dailyEnabled, setDailyEnabled] = useState(reminders?.daily_enabled ?? true)
+  const [dailyTime, setDailyTime] = useState(reminders?.daily_time ?? '09:00')
+  const [weeklySummary, setWeeklySummary] = useState(reminders?.weekly_summary ?? false)
+
+  useEffect(() => {
+    if (reminders) {
+      setDailyEnabled(reminders.daily_enabled)
+      setDailyTime(reminders.daily_time)
+      setWeeklySummary(reminders.weekly_summary)
+    }
+  }, [reminders])
+
+  const hasPasswordIdentity = (user?.identities ?? []).some((i) => i.provider === 'email')
+
   function change(n: keyof typeof headings) {
     set(n)
-    show(false)
+    setError('')
+    setNotice('')
     allow(false)
-    requestCode(false)
+    setCodeSent(false)
+    setOtpCode('')
+    setCurrentPassword('')
+    setNewPassword('')
+    setNewPassword2('')
   }
+
   const security = page === 'security'
   const logout = page === 'logout'
   const danger = page === 'remove'
+
+  async function handleAction() {
+    setError('')
+    setNotice('')
+
+    if (!hasBackend) {
+      if (logout) location.assign('/giris')
+      else setNotice('Önizleme modunda hesap değişiklikleri kaydedilmez.')
+      return
+    }
+    if (!user || !supabase) {
+      openAuthModal('Hesap ayarlarını değiştirmek için giriş yap.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      if (logout) {
+        await clearUserCache(user.id)
+        await signOut('local')
+        close()
+        location.assign('/')
+      } else if (page === 'sessions') {
+        const err = await signOut('others')
+        if (err) setError(err)
+        else setNotice('Diğer cihazlardaki tüm oturumlar kapatıldı.')
+      } else if (page === 'password') {
+        if (newPassword.length < 8) {
+          setError('Yeni şifre en az 8 karakter olmalı.')
+          return
+        }
+        if (newPassword !== newPassword2) {
+          setError('Yeni şifreler eşleşmiyor.')
+          return
+        }
+        if (hasPasswordIdentity && user.email) {
+          const { error: checkErr } = await supabase.auth.signInWithPassword({
+            email: user.email,
+            password: currentPassword,
+          })
+          if (checkErr) {
+            setError('Mevcut şifre hatalı.')
+            return
+          }
+        }
+        const { error: updErr } = await supabase.auth.updateUser({ password: newPassword })
+        if (updErr) setError(localizeAuthError(updErr.message))
+        else setNotice('Şifren güncellendi.')
+      } else if (page === 'email') {
+        if (!codeSent) {
+          const { error: updErr } = await supabase.auth.updateUser({ email: newEmail.trim() })
+          if (updErr) setError(localizeAuthError(updErr.message))
+          else {
+            setCodeSent(true)
+            setNotice('Yeni e-posta adresine doğrulama kodu gönderildi.')
+          }
+        } else {
+          const { error: verErr } = await supabase.auth.verifyOtp({
+            email: newEmail.trim(),
+            token: otpCode.trim(),
+            type: 'email_change',
+          })
+          if (verErr) setError(localizeAuthError(verErr.message))
+          else setNotice('E-posta adresin güncellendi.')
+        }
+      } else if (page === 'reminders') {
+        const next: ReminderSettings = {
+          daily_enabled: dailyEnabled,
+          daily_time: dailyTime,
+          weekly_summary: weeklySummary,
+        }
+        await saveReminderSettings(user.id, next)
+        onRemindersSaved?.(next)
+        setNotice('Hatırlatma tercihleri kaydedildi.')
+      } else if (danger) {
+        if (!hasPasswordIdentity && !codeSent) {
+          if (!user.email) {
+            setError('Doğrulama için hesabında bir e-posta adresi bulunmalı.')
+            return
+          }
+          const { error: reauthErr } = await supabase.auth.signInWithOtp({
+            email: user.email,
+            options: { shouldCreateUser: false },
+          })
+          if (reauthErr) {
+            setError(localizeAuthError(reauthErr.message))
+            return
+          }
+          setCodeSent(true)
+          setNotice('E-postana 6 haneli doğrulama kodu gönderdik. Kodu girip silmeyi onayla.')
+          return
+        }
+        const { error: fnErr } = await supabase.functions.invoke('delete-account', {
+          body: hasPasswordIdentity ? { password: currentPassword } : { reauth_token: otpCode.trim() },
+        })
+        if (fnErr) {
+          setError('Hesap silinemedi. Şifre veya doğrulama kodunu kontrol et.')
+          return
+        }
+        await clearUserCache(user.id)
+        await signOut('local')
+        location.assign('/')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Drawer
       title={headings[page]}
@@ -249,42 +583,46 @@ export function AccountPanel({
           {!security && (
             <button
               className={'primary' + (danger ? ' remove' : '')}
-              disabled={danger && !confirm}
-              onClick={() =>
-                logout
-                  ? location.assign('/giris')
-                  : page === 'email' && !code
-                    ? requestCode(true)
-                    : show(true)
-              }
+              disabled={busy || (danger && !confirm)}
+              onClick={handleAction}
             >
-              {logout
-                ? 'Çıkış yap'
-                : danger
-                  ? 'Hesabı sil'
-                  : page === 'sessions'
-                    ? 'Diğer oturumları kapat'
-                    : page === 'email'
-                      ? code
-                        ? 'Adresi doğrula'
-                        : 'Doğrulama kodu gönder'
-                      : 'Değişiklikleri kaydet'}
+              {busy
+                ? 'İşleniyor…'
+                : logout
+                  ? 'Çıkış yap'
+                  : danger
+                    ? !hasPasswordIdentity && !codeSent
+                      ? 'Doğrulama kodu gönder'
+                      : 'Hesabı sil'
+                    : page === 'sessions'
+                      ? 'Diğer oturumları kapat'
+                      : page === 'email'
+                        ? codeSent
+                          ? 'Adresi doğrula'
+                          : 'Doğrulama kodu gönder'
+                        : 'Değişiklikleri kaydet'}
             </button>
           )}
         </>
       }
     >
-      <div className="explain" role="status">
-        {notice
-          ? 'Önizleme tamamlandı. Hesabında herhangi bir değişiklik yapılmadı.'
-          : 'Arayüz önizlemesi. Hesap işlemleri henüz etkin değil. Gerçek şifre kullanma.'}
-      </div>
+      {error && (
+        <div className="explain danger" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="explain" role="status">
+          {notice}
+        </div>
+      )}
+
       {security && (
         <div className="menu account-menu">
           <button onClick={() => change('email')}>
             <Mail />
             <span>
-              E-posta adresi<small>deniz@ornek.com</small>
+              E-posta adresi<small>{user?.email ?? 'Giriş yapılmadı'}</small>
             </span>
             <ChevronRight />
           </button>
@@ -305,29 +643,39 @@ export function AccountPanel({
           </button>
         </div>
       )}
+
       {page === 'password' && (
         <>
-          <Password label="Mevcut şifre" />
-          <Password label="Yeni şifre" />
-          <Password label="Yeni şifreyi tekrarla" />
+          {hasPasswordIdentity && (
+            <Password label="Mevcut şifre" value={currentPassword} onChange={setCurrentPassword} />
+          )}
+          <Password label="Yeni şifre" value={newPassword} onChange={setNewPassword} />
+          <Password label="Yeni şifreyi tekrarla" value={newPassword2} onChange={setNewPassword2} />
           <a className="text" href="/sifremi-unuttum">
             Şifremi unuttum
           </a>
         </>
       )}
+
       {page === 'email' && (
         <>
           <p>Yeni adresini doğruladıktan sonra bu adresle giriş yapabilirsin.</p>
-          <Email label="Yeni e-posta adresi" />
-          <Password label="Mevcut şifre" />
-          {code && (
+          <Email label="Yeni e-posta adresi" value={newEmail} onChange={setNewEmail} />
+          {codeSent && (
             <label>
               Doğrulama kodu
-              <input inputMode="numeric" maxLength={6} placeholder="000000" />
+              <input
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="000000"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value)}
+              />
             </label>
           )}
         </>
       )}
+
       {page === 'sessions' && (
         <>
           <h3>
@@ -337,37 +685,63 @@ export function AccountPanel({
           <p>Şu anda açık olan oturumun, diğer cihazlardan çıkış yaptığında açık kalır.</p>
         </>
       )}
+
       {page === 'reminders' && (
         <>
           <h3>Günlük plan</h3>
           <label className="toggle">
-            <input type="checkbox" defaultChecked />
+            <input
+              type="checkbox"
+              checked={dailyEnabled}
+              onChange={(e) => setDailyEnabled(e.target.checked)}
+            />
             Günün eylemlerini e-postayla hatırlat
           </label>
           <label>
             Hatırlatma saati
-            <input type="time" defaultValue="09:00" />
+            <input type="time" value={dailyTime} onChange={(e) => setDailyTime(e.target.value)} />
           </label>
           <h3>Haftalık özet</h3>
           <label className="toggle">
-            <input type="checkbox" />
+            <input
+              type="checkbox"
+              checked={weeklySummary}
+              onChange={(e) => setWeeklySummary(e.target.checked)}
+            />
             Pazar akşamı ilerleme raporu gönder
           </label>
         </>
       )}
+
       {logout && (
         <>
           <h3>
             <LogOut />
             Çıkış yapmak istiyor musun?
           </h3>
-          <p>Giriş ekranına döneceksin. Bu tarayıcıdaki pano kayıtların korunacak.</p>
+          <p>Bu cihazdaki oturumun kapanacak. Verilerin hesabında güvenle saklanır.</p>
         </>
       )}
+
       {danger && (
         <>
           <p>Hesabın, panon ve tüm ilerleme geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
-          <Password label="Mevcut şifre" />
+          {hasPasswordIdentity ? (
+            <Password label="Mevcut şifre" value={currentPassword} onChange={setCurrentPassword} />
+          ) : (
+            codeSent && (
+              <label>
+                E-postana gelen 6 haneli kod
+                <input
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                />
+              </label>
+            )
+          )}
           <label className="toggle">
             <input type="checkbox" checked={confirm} onChange={() => allow(!confirm)} />
             Hesabımı silmek istediğimi onaylıyorum.

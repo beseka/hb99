@@ -77,7 +77,7 @@ export function BoardView({
         </button>
 
         <div className="board-title">
-          <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name}</h2>
+          <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h2>
           <div className="inline-progress">
             <Progress ratio={ratio} />
             {percent(ratio)}
@@ -277,7 +277,7 @@ export function CellEditor({
   const [draft, set] = useState(() => {
     const copy = structuredClone(board)
     if (cell.b !== undefined && cell.a !== undefined && !label(getCell(copy, cell)))
-      copy.branches[cell.b].actions[cell.a] = emptyAction(today)
+      Object.assign(copy.branches[cell.b].actions[cell.a], emptyAction(today))
     return copy
   })
   const [deleting, ask] = useState(false)
@@ -292,7 +292,7 @@ export function CellEditor({
   const affected =
     changedDates && validPeriod(draft) ? tasks([draft]).filter((t) => !validPlan(t.action, draft)).length : 0
   function clear() {
-    if (action) parent!.actions[cell.a!] = emptyAction(today)
+    if (action) Object.assign(action, emptyAction(today))
     else Object.assign(value, item())
     save(draft)
   }

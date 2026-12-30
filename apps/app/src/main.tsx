@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { Account, accountPages } from './Account'
+import { AuthProvider } from './auth/AuthContext'
 import '@mandala/ui/base.css'
 import './style.css'
 import './pages.css'
@@ -16,4 +17,6 @@ const path =
     .replace(/\/+$/, '') || '/'
 if (path !== location.pathname) history.replaceState(null, '', path + location.search + location.hash)
 const route = Object.hasOwn(accountPages, path) ? (path as keyof typeof accountPages) : null
-createRoot(document.getElementById('root')!).render(route ? <Account route={route} /> : <App />)
+createRoot(document.getElementById('root')!).render(
+  <AuthProvider>{route ? <Account route={route} /> : <App />}</AuthProvider>,
+)
