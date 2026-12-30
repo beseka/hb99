@@ -9,9 +9,20 @@ import '@mandala/ui/base.css'
 import '@mandala/ui/brand.css'
 import '../landing.css'
 
-const signup = appUrl + '/kayit'
+import {origin} from '@mandala/config'
+const web=origin(import.meta.env.PUBLIC_WEB_URL,import.meta.env.PROD,'web')
+const signup = appUrl + '/kurulum'
 const login = appUrl + '/giris'
+const operator=import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
+const support=import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
 const questions = [
+  ['Çevrimdışı kullanabilir miyim?', 'İlk yükleme için internet gerekir. Desteklenen tarayıcılarda daha önce açtığın panoyu çevrimdışı kullanabilirsin. Yeni pano oluşturma ve eşitleme için bağlantı gerekir.'],
+  ['Hatırlatıcıları nereden ayarlarım?', 'Profilinden e-posta tercihlerini düzenle. Bugün sayfasında eylemin yanındaki menüden yerel saat seçebilir ve takvim dosyası indirebilirsin. Tarayıcı bildirimi için izin vermen ve uygulamayı açık tutman gerekir.'],
+    ['Hesap açmadan deneyebilir miyim?', 'Evet. Örnek panoyu inceleyebilir, kendi hedefini planlayabilirsin. Panonu cihazlar arasında kullanmak için bir hesapla kaydet.'],
+    ['Bir günü kaçırırsam ne olur?', 'Önceki kayıtların korunur. Bugün ekranında geçmiş bir tarih seçerek yaptığın eylemleri işaretleyebilirsin.'],
+    ['Panomu nasıl yedeklerim?', 'Pano yönetiminden JSON dosyasını indir. Aynı bölümden dosyayı seçip içeriğini inceleyerek geri yükleyebilirsin.'],
+    ['İlerlemem nasıl hesaplanır?', 'Dolu eylemlerin ilerleme ortalaması alt hedefi, dolu alt hedeflerin ortalaması da ana hedefi belirler. Boş kareler hesaplanmaz.'],
+    ['Hesabımı nasıl silebilirim?', 'Profil ve ayarlar içinden Hesap ve güvenlik bölümünü aç. Silme işleminden önce saklamak istediğin panoyu indir.'],
   [
     'Mandala yöntemi nasıl çalışır?',
     '9 × 9 panonun merkezine ana hedefini, çevresine onu destekleyen en fazla 8 alt hedefi yazarsın. Her alt hedef kendi bloğunda 8 eyleme ayrılır. Bir eylemi tamamladığında bağlı olduğu hedeflerin ilerlemesi de güncellenir.',
@@ -34,7 +45,7 @@ const questions = [
   ],
   [
     'Verilerim nerede saklanıyor?',
-    'Bu önizlemede kişisel panon yalnızca kullandığın tarayıcıda saklanır. Hesaplar ve cihazlar arası eşitleme henüz etkin değil.',
+    'Hesapla kaydettiğin pano sunucuda tutulur ve cihazların arasında eşitlenir. Hesapsız önizlemede kayıtlar bu tarayıcıda kalır. Kurulum taslakları da bu cihazda saklanır.',
   ],
 ]
 ---
@@ -46,6 +57,15 @@ const questions = [
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/mark.svg" />
     <meta name="description" content="Mandala ile büyük hedefini 8 alt hedefe ve 64 küçük adıma böl. Kendi panonu oluştur, günlük eylemlerini takip et ve ilerlemeni gör." />
+    <link rel="canonical" href={web+'/'} />
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="tr_TR"/>
+    <meta property="og:url" content={web+'/'}/>
+    <meta property="og:title" content="Mandala — Büyük hedefler, küçük adımlar"/>
+    <meta property="og:description" content="Tek bir hedefle başla, günlük eylemlerini planla ve ilerlemeni izle."/>
+    <meta property="og:image" content={web+'/screens/ink.jpg'}/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org','@type':'WebApplication',name:'Mandala',url:web+'/',applicationCategory:'ProductivityApplication',operatingSystem:'Web',inLanguage:'tr'})}/>
     <title>Mandala — Büyük hedefler, küçük adımlar</title>
   </head>
   <body>
@@ -53,6 +73,9 @@ const questions = [
       <header class="landing-head">
         <div class="public-width">
           <Brand />
+          <details class="mobile-menu"><summary aria-label="Menü">☰</summary><nav>
+            <a href="#ornek">Örnek pano</a><a href="#neden">Neden Mandala?</a><a href="#nasil">Nasıl çalışır?</a><a href="#temalar">Temalar</a><a href="#sss">Sık sorulanlar</a>
+          </nav></details>
           <div class="links">
             <a href="#neden">Neden Mandala?</a>
             <a href="#nasil">Nasıl çalışır?</a>
@@ -76,8 +99,7 @@ const questions = [
               <em>küçük adımlar.</em>
             </h1>
             <p>
-              Mandala ile hedefini 8 alana ve 64 küçük adıma böl. Her gün ne yapacağını bil, ilerlemeni tek
-              panoda gör.
+              Tek bir hedef ve bir eylemle başla. Mandala panonda günlük adımlarını planla, ilerlemeni takip et. Hesap açmadan dene.
             </p>
             <div class="pitch-buttons">
               <a href={signup} class="public-cta">
@@ -90,7 +112,7 @@ const questions = [
             </div>
           </div>
         </section>
-        <Sample client:load example={templates[0]} />
+        <Sample client:load examples={templates.slice(0,3)} signup={signup} />
         <section class="benefits public-width" id="neden" aria-labelledby="benefits-title">
           <div class="story">
             <img loading="lazy" src={torii} alt="" />
@@ -135,7 +157,7 @@ const questions = [
           </div>
         </section>
         <Walk client:visible signup={signup} />
-        <Looks client:visible />
+        <Looks client:visible signup={signup} />
         <section class="questions public-width" id="sss">
           <h2>
             Sık sorulan <em>sorular.</em>
@@ -162,6 +184,10 @@ const questions = [
             </a>
           </div>
         </section>
+        <section class="public-width guidance">
+          <div id="veriler"><h2>Veriler ve gizlilik</h2><p>Hesaplı kullanımda profilin, panon, eylem kayıtların ve hatırlatma tercihlerin Supabase üzerinden saklanır. Oturum ve eşitleme için tarayıcıda da veri tutulur. Günlük notların, sıralama tercihlerin ve tarayıcı bildirim saatlerin bu cihazda kalır. Paylaşılan cihazlarda oturumu kapat ve kişisel taslaklarını sil.</p></div>
+          <div id="kullanim"><h2>Kullanım bilgileri</h2><p>Ücretsiz planda bir aktif pano kullanabilirsin. Yeni bir pano oluştururken mevcut planını arşivleyebilirsin. Tarayıcı verilerini temizlemeden önce yerel kayıtlarını yedekle.</p></div>
+        </section>
       </main>
       <footer class="public-width">
         <Brand />
@@ -169,7 +195,16 @@ const questions = [
           Uygulamayı aç <ArrowUpRight />
         </a>
         <a href={login}>Giriş yap</a>
+        <a href="#sss">Yardım</a><a href="#veriler">Veriler ve gizlilik</a><a href="#kullanim">Kullanım bilgileri</a>
+        <a href="#neden">Mandala hakkında</a>
+        {support && <a href={'mailto:'+support}>İletişim ve geri bildirim</a>}
+        <span>© {new Date().getFullYear()} {operator||'Mandala'}</span>
       </footer>
+      <script>
+        const menu=document.querySelector<HTMLDetailsElement>('.mobile-menu')
+        document.addEventListener('click',e=>{if(menu && e.target instanceof Element && !e.target.closest('.mobile-menu summary'))menu.open=false})
+        document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape')menu.open=false})
+      </script>
     </div>
   </body>
 </html>

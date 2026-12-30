@@ -31,7 +31,6 @@ import {
   upgrade,
   timeline,
   shortDate,
-  scheduled,
   active,
   actionRatio,
   type OldBoard,
@@ -42,6 +41,11 @@ import {
   type Task,
   type Appearance,
 } from './model'
+import { themes } from '@mandala/content'
+import { preferences } from './Preferences'
+import { usePlanner } from './planner'
+import { Backup } from './Backup'
+import { discardDraft } from './Setup'
 import { seed } from './templates'
 import { FirstBoard, SamplePreview } from './FirstBoard'
 import { Drawer, Mini, Progress, TaskRows, Activity } from './ui'
@@ -49,7 +53,6 @@ import { BoardView, CellEditor } from './BoardView'
 import { Today, Analytics, Settings, Avatar, ThemePicker, Empty } from './Pages'
 import Setup, { download } from './Setup'
 import { consumePendingIntent, useAuth } from './auth/AuthContext'
-import { AuthDialog } from './auth/AuthDialog'
 import {
   createBoardRemote,
   findImportableLocalBoard,
@@ -64,14 +67,19 @@ import {
   type ReminderSettings,
 } from './data/sync'
 
-const currentRoute = () => ({
-  page: Math.max(
-    0,
-    paths.findIndex((path) => path === location.pathname),
-  ),
-  settingUp: location.pathname === setupPath,
-  sample: new URLSearchParams(location.search).get('ornek') === '1',
-})
+const currentRoute = () => {
+  const raw = Number(new URLSearchParams(location.search).get('ornek') || 0)
+  const sampleIndex = Number.isInteger(raw) && raw >= 1 && raw <= 3 ? raw - 1 : -1
+  return {
+    page: Math.max(
+      0,
+      paths.findIndex((path) => path === location.pathname),
+    ),
+    settingUp: location.pathname === setupPath,
+    sample: sampleIndex >= 0,
+    sampleIndex: sampleIndex >= 0 ? sampleIndex : 0,
+  }
+}
 const pages = ['Genel bakış', 'Panom', 'Bugün', 'Analizler']
 const storageKey = 'mandala-v3'
 function legacy(key = 'mandala-v1') {
@@ -93,7 +101,7 @@ function readGuest(): Data {
   } catch {
     /* Unavailable storage is reported below. */
   }
-  return emptyData()
+  return seed(dateKey())
 }
 
 type Panel =
@@ -111,7 +119,7 @@ export default function App() {
 }
 
 function Workspace() {
-  const { hasBackend, user, openAuthModal } = useAuth()
+  const { hasBackend, user, goToLogin } = useAuth()
   const [data, set] = useState<Data>(() => {
     if (!hasBackend) return readGuest()
     const profile: Profile = user
@@ -136,7 +144,15 @@ function Workspace() {
   })
   const [importCandidate, setImportCandidate] = useState<Board | null>(null)
   const [today, setToday] = useState(dateKey)
-  const [{ page, settingUp, sample }, navigate] = useState(currentRoute)
+  const [{ page, settingUp, sample, sampleIndex }, navigate] = useState(currentRoute)
+  const [display, refreshDisplay] = useState(preferences)
+  const [dark, matchDark] = useState(() => matchMedia('(prefers-color-scheme:dark)').matches)
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme:dark)')
+    const update = () => matchDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const [preview, previewTheme] = useState<Appearance>()
   const [panel, show] = useState<Panel | null>(null)
   const [focus, setFocus] = useState<number>()
@@ -144,10 +160,32 @@ function Workspace() {
   const [ask, confirm] = useState(false)
   const [query, search] = useState('')
   const [message, notify] = useState('')
+  const [undo, remember] = useState<{ previous: Board; next: Board; redo: boolean } | null>(null)
+  const [online, connection] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => connection(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
   const [error, fail] = useState(false)
   const uid = user?.id
 
+  const draftKey = 'mandala-draft-' + (uid ?? (hasBackend ? 'guest' : 'local'))
   const { board, profile } = data
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || accountState !== 'ready') return
+    started.current = true
+    const target = pages.indexOf(display.home)
+    if (target > 0 && board && location.pathname === '/' && !pendingDraft) {
+      history.replaceState(null, '', paths[target])
+      navigate(currentRoute())
+    }
+  }, [accountState])
   const firstBoard = !board
   const inspecting = firstBoard && sample && page === 1
   const title = settingUp ? 'Pano kurulumu' : inspecting ? 'Örnek pano' : pages[page]
@@ -155,8 +193,9 @@ function Workspace() {
   const nextBranch = board?.branches.findIndex((s) => !active(s)) ?? -1
   const branchCount = board?.branches.filter(active).length ?? 0
   const available = items.filter((t) => due(t.action, t.board, today))
-  const planned = available.filter((t) => scheduled(t.action))
-  const quick = planned.length ? planned : available
+  const planner = usePlanner(board?.id, items)
+  const planned = planner.order(available, today)
+  const quick = planned.length ? planned : available.filter((t) => planner.choice(t, today) !== 'skip')
   const period = board && timeline(board, today)
   const expired = board && today > board.end
   const archives = data.archives ?? []
@@ -169,9 +208,9 @@ function Workspace() {
     previewTheme(undefined)
   }
 
-  function go(n: number, mode?: 'setup' | 'sample' | 'template' | 'back') {
+  function go(n: number, mode?: 'setup' | 'sample' | 'template' | 'back', index = 0) {
     const path = mode === 'setup' || mode === 'template' ? setupPath : paths[n]
-    const url = path + (mode === 'sample' || mode === 'template' ? '?ornek=1' : '')
+    const url = path + (mode === 'sample' || mode === 'template' ? `?ornek=${index + 1}` : '')
     if (mode !== 'back' && location.pathname + location.search !== url) history.pushState(null, '', url)
     navigate(currentRoute())
     notify('')
@@ -221,9 +260,27 @@ function Workspace() {
 
       // Replay any pending guest action stored before login / Google redirect
       const intent = consumePendingIntent()
+      if (!intent) {
+        try {
+          const pending = JSON.parse(localStorage.getItem(draftKey + '-restore') || 'null')
+          if (pending?.draft?.branches?.length === 8) setPendingDraft(pending.draft)
+        } catch {
+          /* keep the current board available */
+        }
+      }
       if (serverHasBoard && (intent?.kind === 'create_board' || intent?.kind === 'save_board')) {
+        try {
+          localStorage.setItem(
+            draftKey + '-restore',
+            JSON.stringify({ draft: intent.board, step: 5, template: -1, a: 0, b: 0 }),
+          )
+          discardDraft('mandala-draft-guest')
+        } catch {
+          /* keep the guest copy */
+        }
+        setPendingDraft(intent.board as Board)
         go(1)
-        notify('Hesabında zaten bir pano var. Yeni bir hedef için Pano yönetimini aç.')
+        notify('Hesabında zaten bir pano var. Yeni planın taslak olarak bekliyor.')
         return
       }
       if (intent) {
@@ -231,8 +288,18 @@ function Workspace() {
           if (intent.kind === 'create_board' || intent.kind === 'save_board') {
             const created = await createBoardRemote(uid, intent.board as Board, false)
             if (cancelled) return
-            set({ ...currentData, board: created })
+            let theme: Appearance | undefined
+            try {
+              theme = themes.find((t) => t.id === sessionStorage.getItem('mandala-setup-theme'))?.id
+              sessionStorage.removeItem('mandala-setup-theme')
+            } catch {
+              /* Optional preference */
+            }
+            const updated = theme ? { ...currentData.profile, appearance: theme } : currentData.profile
+            set({ ...currentData, profile: updated, board: created })
+            if (theme) queueAndSyncProfile(uid, updated, created).catch(() => fail(true))
             setPendingDraft(null)
+            discardDraft('mandala-draft-guest')
             go(1)
             notify('Panon hesabına kaydedildi.')
           } else if (intent.kind === 'save_profile') {
@@ -330,10 +397,10 @@ function Workspace() {
     }
   }, [data, hasBackend])
 
-  function saveBoard(b: Board) {
+  function saveBoard(b: Board, redo = false) {
     b.name = b.name.trim()
     if (hasBackend && !user) {
-      openAuthModal('Değişikliklerini kaydetmek için giriş yap veya hesap oluştur.', {
+      goToLogin('Değişikliklerini kaydetmek için giriş yap veya hesap oluştur.', {
         kind: 'save_board',
         board: b,
       })
@@ -343,8 +410,10 @@ function Workspace() {
     if (panel?.kind === 'cell' && panel.cell.b !== undefined && panel.cell.a !== undefined)
       reportProgress(b, panel.cell.b)
     const nextBoard: Board = hasBackend ? { ...b, sample: undefined } : b
+    if (prevBoard) remember({ previous: prevBoard, next: nextBoard, redo })
     set({ ...data, board: nextBoard })
     close()
+    if (!panel || (panel.kind === 'cell' && panel.cell.a === undefined)) notify('Pano güncellendi')
     if (hasBackend && user) {
       if (!prevBoard || prevBoard.sample) {
         createBoardRemote(user.id, nextBoard, false)
@@ -403,7 +472,7 @@ function Workspace() {
 
   useEffect(() => {
     if (!message) return
-    const timer = setTimeout(() => notify(''), 2300)
+    const timer = setTimeout(() => notify(''), 5000)
     return () => clearTimeout(timer)
   }, [message])
 
@@ -437,7 +506,10 @@ function Workspace() {
           ]),
         ].filter((r) => r.name && matches(r.name) && (query.trim() || r.cell.a === undefined))
       : []
-  const appearance = preview ?? profile.appearance ?? 'ink'
+  const themeParam = new URLSearchParams(location.search).get('tema')
+  const chosenTheme = settingUp ? themes.find((t) => t.id === themeParam)?.id : undefined
+  const appearance =
+    preview ?? chosenTheme ?? (display.system ? (dark ? 'night' : 'ink') : profile.appearance) ?? 'ink'
   const personal = board && !board.sample
   const guest = hasBackend && !user
   const ready = accountState === 'ready'
@@ -445,6 +517,9 @@ function Workspace() {
   return (
     <div
       className={'app' + (full ? ' fullscreen' : '') + (profile.motion ? '' : ' still')}
+      data-large={display.large}
+      data-compact={display.compact}
+      data-cover={display.cover}
       data-theme={appearance}
     >
       <header>
@@ -495,7 +570,7 @@ function Workspace() {
               !settingUp && (
                 <button
                   className="secondary"
-                  onClick={() => openAuthModal('Hesabına giriş yap veya ücretsiz kayıt ol.')}
+                  onClick={() => goToLogin('Hesabına giriş yap veya ücretsiz kayıt ol.')}
                 >
                   Giriş yap
                 </button>
@@ -515,10 +590,37 @@ function Workspace() {
         </div>
       </header>
       <main>
+        {!online && hasBackend && (
+          <p role="status" className="offline">
+            Çevrimdışısın. Eşitleme için bağlantını kontrol et.
+          </p>
+        )}
         <div
           className={'content' + (!settingUp && page === 1 && (board || inspecting) ? ' board-content' : '')}
           key={settingUp ? (sample ? 'template' : 'setup') : page}
         >
+          {ready && pendingDraft && !settingUp && (
+            <div className="panel review">
+              <h2>Bekleyen plan · {pendingDraft.name}</h2>
+              <p>Mevcut panon korunuyor. Yeni planını inceleyebilir veya indirebilirsin.</p>
+              <button className="secondary" onClick={start}>
+                Planı incele
+              </button>
+              <button className="text" onClick={() => download(JSON.stringify(pendingDraft))}>
+                Planı indir
+              </button>
+              <button
+                className="text"
+                onClick={() => {
+                  if (!window.confirm('Bekleyen plan silinsin mi? Mevcut panon değişmeyecek.')) return
+                  setPendingDraft(null)
+                  discardDraft(draftKey + '-restore')
+                }}
+              >
+                Mevcut panomla devam et
+              </button>
+            </div>
+          )}
           {!ready ? (
             <section className="hero">
               <h1>
@@ -539,6 +641,8 @@ function Workspace() {
           ) : inspecting ? (
             <SamplePreview
               today={today}
+              sampleIndex={sampleIndex}
+              onSelectSample={(i) => go(1, 'sample', i)}
               focus={focus}
               setFocus={setFocus}
               full={full}
@@ -547,21 +651,38 @@ function Workspace() {
               selected={panel?.kind === 'cell' ? panel.cell : undefined}
               open={(cell) => show({ kind: 'cell', cell })}
               close={close}
-              onUseTemplate={() => go(0, 'template')}
+              onUseTemplate={(i) => go(0, 'template', i)}
             />
           ) : settingUp ? (
             <Setup
+              draftKey={pendingDraft ? draftKey + '-restore' : draftKey}
               current={board}
               guest={guest}
               saving={saving}
               initialDraft={pendingDraft}
-              initialTemplate={sample && firstBoard ? 0 : -1}
+              initialTemplate={sample ? sampleIndex : -1}
               today={today}
               monday={profile.monday}
-              close={() => go(0)}
+              close={() => {
+                if (pendingDraft) {
+                  try {
+                    const saved = JSON.parse(localStorage.getItem(draftKey + '-restore') || 'null')
+                    if (saved?.draft) setPendingDraft(saved.draft)
+                  } catch {
+                    /* Keep original */
+                  }
+                }
+                go(0)
+              }}
               create={async (b) => {
                 if (hasBackend && !user) {
-                  openAuthModal('Panonu kaydetmek için giriş yap veya hesap oluştur.', {
+                  if (chosenTheme)
+                    try {
+                      sessionStorage.setItem('mandala-setup-theme', chosenTheme)
+                    } catch {
+                      /* Optional preference */
+                    }
+                  goToLogin('Panonu kaydetmek için giriş yap veya hesap oluştur.', {
                     kind: 'create_board',
                     board: b,
                   })
@@ -572,9 +693,12 @@ function Workspace() {
                   setSaving(true)
                   try {
                     const created = await createBoardRemote(user.id, b, Boolean(personal))
+                    discardDraft(pendingDraft ? draftKey + '-restore' : draftKey)
                     setPendingDraft(null)
                     setImportCandidate(null)
-                    set({ ...data, archives: archived(), board: created })
+                    const updated = chosenTheme ? { ...profile, appearance: chosenTheme } : profile
+                    set({ ...data, profile: updated, archives: archived(), board: created })
+                    if (chosenTheme) queueAndSyncProfile(user.id, updated, created).catch(() => fail(true))
                     go(1)
                     notify('Panon hazır. Düzenlemek için bir kare seç.')
                   } catch {
@@ -584,7 +708,21 @@ function Workspace() {
                   }
                   return
                 }
-                set({ ...data, archives: archived(), board: b })
+                const localData = {
+                  ...data,
+                  profile: chosenTheme ? { ...profile, appearance: chosenTheme } : profile,
+                  archives: archived(),
+                  board: b,
+                }
+                try {
+                  localStorage.setItem(storageKey, JSON.stringify(localData))
+                } catch {
+                  notify('Pano kaydedilemedi. Taslağını indir ve tarayıcıdaki boş alanı kontrol et.')
+                  return
+                }
+                discardDraft(pendingDraft ? draftKey + '-restore' : draftKey)
+                setPendingDraft(null)
+                set(localData)
                 go(1)
                 notify('Panon hazır. Düzenlemek için bir kare seç.')
               }}
@@ -634,6 +772,11 @@ function Workspace() {
                     )}
                   </section>
                   {firstBoard && <FirstBoard today={today} start={start} inspect={() => go(1, 'sample')} />}
+                  {firstBoard && !guest && !archives.length && (
+                    <button className="text archive-link" onClick={manage}>
+                      Yedekten geri yükle <ChevronRight />
+                    </button>
+                  )}
                   {firstBoard && importCandidate && (
                     <button className="text archive-link" onClick={() => show({ kind: 'import' })}>
                       Bu cihazdaki panoyu aktar <ChevronRight />
@@ -790,6 +933,23 @@ function Workspace() {
                               Tümünü gör <ArrowRight />
                             </button>
                           </div>
+                          {board.branches.some((s) => s.name && s.actions.some((a) => !a.name)) &&
+                            !expired && (
+                              <button
+                                className="text"
+                                onClick={() => {
+                                  const b = board.branches.findIndex(
+                                    (s) => s.name && s.actions.some((a) => !a.name),
+                                  )
+                                  show({
+                                    kind: 'cell',
+                                    cell: { b, a: board.branches[b].actions.findIndex((a) => !a.name) },
+                                  })
+                                }}
+                              >
+                                + Eylem ekle
+                              </button>
+                            )}
                           {quick.length ? (
                             <TaskRows
                               items={quick.slice(0, 5)}
@@ -802,7 +962,17 @@ function Workspace() {
                             <Empty text="Bugün için planlanmış eylem yok." />
                           )}
                         </section>
-                        <Activity items={items} today={today} open={() => go(3)} />
+                        {items.some((t) => t.action.logs.length) ? (
+                          <Activity items={items} today={today} open={() => go(3)} />
+                        ) : (
+                          <section className="panel">
+                            <h2>Haftalık aktivite</h2>
+                            <p>İlk eylemini tamamladığında grafiğin burada oluşacak.</p>
+                            <button className="text" onClick={() => go(2)}>
+                              Bugüne git <ArrowRight />
+                            </button>
+                          </section>
+                        )}
                       </div>
                     </>
                   )}
@@ -812,6 +982,8 @@ function Workspace() {
                 <>
                   {page === 1 && (
                     <BoardView
+                      key={display.view}
+                      save={saveBoard}
                       board={board}
                       focus={focus}
                       setFocus={setFocus}
@@ -824,6 +996,7 @@ function Workspace() {
                   )}
                   {page === 2 && (
                     <Today
+                      planner={planner}
                       key={today}
                       today={today}
                       board={board}
@@ -833,7 +1006,15 @@ function Workspace() {
                       tick={tick}
                     />
                   )}
-                  {page === 3 && <Analytics today={today} board={board} items={items} open={() => go(1)} />}
+                  {page === 3 && (
+                    <Analytics
+                      goToday={() => go(2)}
+                      today={today}
+                      board={board}
+                      items={items}
+                      open={() => go(1)}
+                    />
+                  )}
                 </>
               ) : null}
             </>
@@ -852,7 +1033,12 @@ function Workspace() {
       )}
       {panel?.kind === 'settings' && (
         <Settings
+          refreshDisplay={() => refreshDisplay(preferences())}
           profile={profile}
+          sync={() => {
+            close()
+            retry((n) => n + 1)
+          }}
           preview={previewTheme}
           manage={manage}
           close={close}
@@ -862,7 +1048,7 @@ function Workspace() {
           onAvatarFile={user ? (file) => uploadAvatarFile(user.id, file) : undefined}
           save={(p) => {
             if (hasBackend && !user) {
-              openAuthModal('Profil ayarlarını kaydetmek için giriş yap.', {
+              goToLogin('Profil ayarlarını kaydetmek için giriş yap.', {
                 kind: 'save_profile',
                 profile: p,
               })
@@ -922,17 +1108,13 @@ function Workspace() {
                 Panoyu indir (JSON)
               </button>
             )}
-            {archives.map((past) => (
-              <button key={past.id} onClick={() => download(JSON.stringify(past))}>
-                <Download />
-                <span>
-                  Arşiv · {past.name}
-                  <small>
-                    {shortDate(past.end)} · {precise(boardRatio(past))} · JSON indir
-                  </small>
-                </span>
-              </button>
-            ))}
+            <Backup
+              archives={archives}
+              restore={(b) => {
+                setPendingDraft(b)
+                start()
+              }}
+            />
             {legacy('mandala-v2') && (
               <button onClick={() => download(legacy('mandala-v2')!)}>
                 <Download />
@@ -958,13 +1140,18 @@ function Workspace() {
               <button
                 onClick={() => {
                   if (hasBackend && !user) {
-                    openAuthModal('Panoyu silmek için giriş yap.', {
+                    goToLogin('Panoyu silmek için giriş yap.', {
                       kind: 'delete_board',
                       boardId: board.id,
                     })
                     return
                   }
                   const deletedId = board.id
+                  try {
+                    localStorage.removeItem('mandala-days-' + deletedId)
+                  } catch {
+                    /* unavailable */
+                  }
                   const wasPersisted = !board.sample
                   set({ ...data, board: null })
                   go(0)
@@ -1042,10 +1229,8 @@ function Workspace() {
                 key={r.cell.b + '-' + r.cell.a}
                 onClick={() => {
                   go(1)
-                  if (r.cell.b !== undefined) {
-                    setFocus(r.cell.b)
-                    show({ kind: 'cell', cell: r.cell })
-                  }
+                  if (r.cell.b !== undefined) setFocus(r.cell.b)
+                  show({ kind: 'cell', cell: r.cell })
                 }}
               >
                 <span>
@@ -1105,11 +1290,20 @@ function Workspace() {
           </p>
         </Drawer>
       )}
-      <AuthDialog />
       {message && (
         <div className="toast" role="status">
           <Check />
           {message}
+          {undo && undo.next === board && (
+            <button
+              onClick={() => {
+                saveBoard(undo.previous, !undo.redo)
+                notify(undo.redo ? 'Değişiklik yeniden uygulandı' : 'Değişiklik geri alındı')
+              }}
+            >
+              {undo.redo ? 'Yinele' : 'Geri al'}
+            </button>
+          )}
           <button aria-label="Kapat" onClick={() => notify('')}>
             <X />
           </button>

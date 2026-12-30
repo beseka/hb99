@@ -2,7 +2,13 @@
   width: min(var(--measure), 88%);
   margin-inline: auto;
 }
+html {
+  scroll-padding-top: 88px;
+}
 .landing-head {
+  position: sticky;
+  top: 0;
+  z-index: 8;
   background: #fbf8f2;
   border-bottom: 1px solid #25190516;
 }
@@ -168,7 +174,7 @@
   border-color: var(--red);
   background: var(--red);
 }
-.sample-actions span {
+.sample-actions button:not([aria-pressed='true']) {
   background: #fdf2ee;
   border-color: #f3d6cd;
 }
@@ -732,4 +738,97 @@
 }
 .questions summary {
   cursor: pointer;
+}
+.mobile-menu {
+  display: none;
+  position: relative;
+}
+.mobile-menu summary {
+  list-style: none;
+  font-size: 21px;
+  padding: 6px;
+  cursor: pointer;
+}
+.mobile-menu nav {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  background: #fffdf8;
+  border-radius: 14px;
+  box-shadow: 0 5px 24px #35291622;
+  width: 190px;
+  padding: 10px;
+}
+.mobile-menu nav a {
+  display: block;
+  padding: 12px;
+  font-size: 14px;
+}
+.sample-copy select {
+  margin-top: 12px;
+  border: 1px solid #d7cec5;
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  max-width: 100%;
+  padding: 9px;
+  border-radius: 8px;
+}
+.sample-copy .quiet-action {
+  margin-top: 10px;
+}
+.capture,
+.look-image {
+  cursor: zoom-in;
+}
+.capture img {
+  aspect-ratio: 1190/632;
+  object-fit: contain;
+}
+.guidance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 32px;
+  padding-block: 48px;
+}
+.landing .guidance h2 {
+  font-size: 26px;
+  margin-bottom: 12px;
+}
+.guidance p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.landing footer {
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-block: 24px;
+  height: auto;
+}
+.landing :focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 4px;
+}
+@media (max-width: 900px) {
+  .mobile-menu {
+    display: block;
+    order: -1;
+  }
+  .landing-head .public-width {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .landing-head .access {
+    margin-left: auto;
+  }
+}
+@media (max-width: 390px) {
+  .landing-head .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .landing-head .access {
+    gap: 10px;
+  }
 }

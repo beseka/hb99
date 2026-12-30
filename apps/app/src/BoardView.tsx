@@ -40,10 +40,13 @@ import {
   type Cell,
   type Board,
 } from './model'
+import { preferences } from './Preferences'
+import { BoardList, exportBoard } from './BoardTools'
 import { Progress, Drawer } from './ui'
 import { Plan, GoalPeriod } from './Plan'
 
 export function BoardView({
+  save,
   board,
   open,
   focus,
@@ -54,6 +57,7 @@ export function BoardView({
   editing,
   onUseTemplate,
 }: {
+  save?: (b: Board) => void
   board: Board
   open: (c: Cell) => void
   focus?: number
@@ -64,6 +68,11 @@ export function BoardView({
   editing?: Cell
   onUseTemplate?: () => void
 }) {
+  const [view, switchView] = useState(() => {
+    const mode = preferences().view
+    return mode === 'Otomatik' ? (matchMedia('(max-width: 760px)').matches ? '3×3' : '9×9') : mode
+  })
+  const compact = view === '3×3' && focus === undefined
   const branch = focus === undefined ? null : board.branches[focus]
   const ratio = branch ? branchRatio(branch, board) : boardRatio(board)
   const origin = focus === undefined ? 4 : cells.indexOf(focus)
@@ -114,71 +123,128 @@ export function BoardView({
           {full ? <Minimize2 /> : <Maximize2 />}
         </button>
       </div>
-      <div className="canvas-wrap">
-        <div
-          className={'matrix' + (branch ? ' focused' : '')}
-          key={origin}
-          style={{
-            transformOrigin:
-              ((origin % 3) * 100) / 3 + 16.66 + '% ' + ((Math.floor(origin / 3) * 100) / 3 + 16.66) + '%',
-          }}
-        >
-          {(focus === undefined ? cells : [focus]).map((block) => (
-            <div className={'block' + (block === -1 ? ' core' : '')} key={block}>
-              {cells.map((slot) => {
-                const b = block < 0 ? slot : block
-                const goal = b < 0,
-                  sub = !goal && (slot < 0 || block < 0)
-                const cell = goal ? {} : sub ? { b } : { b, a: slot }
-                const value = getCell(board, cell)
-                const action = value as Action
-
-                const ratio = goal
-                  ? boardRatio(board)
-                  : sub
-                    ? branchRatio(board.branches[b], board)
-                    : actionRatio(action, board)
-                const done = !sub && !goal && ratio >= 1
-                const title =
-                  label(value) || (goal ? 'Ana hedef' : sub ? 'Alt hedef ' + (b + 1) : 'Eylem ekle')
-                return (
-                  <button
-                    key={slot}
-                    title={title + ' · ' + precise(ratio)}
-                    aria-label={title}
-                    aria-current={(editing && getCell(board, editing) === value) || undefined}
-                    style={{ '--depth': ratio } as CSSProperties}
-                    className={
-                      'cell ' +
-                      (goal ? 'goal' : sub ? 'sub' : 'action') +
-                      (done ? ' finished' : '') +
-                      (!label(value) ? ' empty' : '')
-                    }
-                    onClick={() => {
-                      if (onUseTemplate && sub) {
-                        setFocus(branch ? undefined : b)
-                        return
-                      }
-                      if (b >= 0) setFocus(b)
-                      open(cell)
-                    }}
-                  >
-                    {label(value) || sub ? <span>{title}</span> : <Plus />}
-                    {(sub || goal || (branch && label(value))) && <small>{percent(ratio)}</small>}
-                    {branch && !sub && label(value) && (
-                      <small>
-                        {completions(action, board)} / {target(action, board)} gün
-                      </small>
-                    )}
-                    {done && <Check className="check-mark" />}
-                    {sub && !branch && <ArrowUpRight className="zoom-mark" />}
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </div>
+      <div className="view-switch" role="group" aria-label="Pano görünümü">
+        {['3×3', '9×9', 'Liste'].map((mode) => (
+          <button
+            key={mode}
+            aria-pressed={view === mode}
+            onClick={() => {
+              switchView(mode)
+              setFocus()
+            }}
+          >
+            {mode}
+          </button>
+        ))}
+        <button onClick={() => exportBoard(board)}>PNG</button>
+        <button onClick={() => window.print()}>Yazdır / PDF</button>
       </div>
+      {view === 'Liste' ? (
+        <BoardList board={board} open={open} save={save} />
+      ) : (
+        <div className="canvas-wrap">
+          <div
+            className={'matrix' + (branch || compact ? ' focused' : '')}
+            onKeyDown={(e) => {
+              const side = compact || branch ? 3 : 9
+              const delta = (
+                { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -side, ArrowDown: side } as Record<string, number>
+              )[e.key]
+              if (!delta) return
+              e.preventDefault()
+              const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.cell'))
+              const pos = (i: number) =>
+                side === 3
+                  ? i
+                  : Math.floor(i / 27) * 27 +
+                    (Math.floor(i / 3) % 3) * 9 +
+                    (Math.floor(i / 9) % 3) * 3 +
+                    (i % 3)
+              const at = pos(buttons.indexOf(e.target as HTMLButtonElement))
+              const next = at + delta
+              if (
+                next >= 0 &&
+                next < buttons.length &&
+                (Math.abs(delta) > 1 || Math.floor(next / side) === Math.floor(at / side))
+              )
+                buttons[pos(next)].focus()
+            }}
+            key={origin}
+            style={{
+              transformOrigin:
+                ((origin % 3) * 100) / 3 + 16.66 + '% ' + ((Math.floor(origin / 3) * 100) / 3 + 16.66) + '%',
+            }}
+          >
+            {(compact ? [-1] : focus === undefined ? cells : [focus]).map((block) => (
+              <div className={'block' + (block === -1 ? ' core' : '')} key={block}>
+                {cells.map((slot) => {
+                  const b = block < 0 ? slot : block
+                  const goal = b < 0,
+                    sub = !goal && (slot < 0 || block < 0)
+                  const cell = goal ? {} : sub ? { b } : { b, a: slot }
+                  const value = getCell(board, cell)
+                  const action = value as Action
+
+                  const ratio = goal
+                    ? boardRatio(board)
+                    : sub
+                      ? branchRatio(board.branches[b], board)
+                      : actionRatio(action, board)
+                  const done = !sub && !goal && ratio >= 1
+                  const title =
+                    label(value) || (goal ? 'Ana hedef' : sub ? 'Alt hedef ' + (b + 1) : 'Eylem ekle')
+                  return (
+                    <button
+                      key={slot}
+                      title={title + ' · ' + precise(ratio)}
+                      aria-label={title}
+                      aria-description={
+                        precise(ratio) +
+                        ' · ' +
+                        (goal
+                          ? 'Ana hedef'
+                          : sub
+                            ? 'Alt hedef ' + (b + 1)
+                            : 'Eylem ' + (slot + 1) + ' · ' + board.branches[b].name)
+                      }
+                      aria-current={(editing && getCell(board, editing) === value) || undefined}
+                      style={{ '--depth': ratio } as CSSProperties}
+                      className={
+                        'cell ' +
+                        (goal ? 'goal' : sub ? 'sub' : 'action') +
+                        (done ? ' finished' : '') +
+                        (!label(value) ? ' empty' : '')
+                      }
+                      onClick={() => {
+                        if (compact && sub && label(value)) {
+                          setFocus(b)
+                          return
+                        }
+                        if (onUseTemplate && sub) {
+                          setFocus(branch ? undefined : b)
+                          return
+                        }
+                        if (b >= 0) setFocus(b)
+                        open(cell)
+                      }}
+                    >
+                      {label(value) || sub ? <span>{title}</span> : <Plus />}
+                      {(sub || goal || (branch && label(value))) && <small>{percent(ratio)}</small>}
+                      {branch && !sub && label(value) && (
+                        <small>
+                          {completions(action, board)} / {target(action, board)} gün
+                        </small>
+                      )}
+                      {done && <Check className="check-mark" />}
+                      {sub && !branch && <ArrowUpRight className="zoom-mark" />}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="legend">
         <span>
           <i />
@@ -329,7 +395,7 @@ export function CellEditor({
           <button className="secondary" onClick={close}>
             Vazgeç
           </button>
-          <button className="primary" disabled={invalid} onClick={() => save(draft)}>
+          <button className="primary" disabled={invalid || affected > 0} onClick={() => save(draft)}>
             Kaydet
           </button>
         </>

@@ -10,7 +10,7 @@
   --tone: var(--primary);
   --light: color-mix(in srgb, var(--tone) 9%, var(--surface));
   --subtle: color-mix(in srgb, var(--tone) 38%, var(--surface));
-  --hero: url('@mandala/ui/assets/ink.png');
+  --hero: url('/ink-1920.webp');
   --fade: #fff6e9;
   --head: 76px;
   --pad: clamp(24px, 5vw, 80px);
@@ -29,7 +29,7 @@
   --soft: #252d37;
   --primary: #f0c284;
   --on-accent: #211d18;
-  --hero: url('/night.png');
+  --hero: url('/night-1920.webp');
   --fade: #071326;
 }
 .app[data-theme='mono'] {
@@ -42,7 +42,7 @@
   --soft: #262626;
   --primary: #fff;
   --on-accent: #000;
-  --hero: url('/mono.png');
+  --hero: url('/mono-1920.webp');
   --fade: #000;
   accent-color: var(--primary);
   font-variant-numeric: tabular-nums;
@@ -112,7 +112,7 @@
   --line: #e4e3ee;
   --soft: #f1f1f8;
   --primary: #7254dd;
-  --hero: url('/fuji.png');
+  --hero: url('/fuji-1920.webp');
   --fade: #efeaff;
 }
 .app[data-theme='forest'] {
@@ -122,7 +122,7 @@
   --line: #dfe7df;
   --soft: #edf3ec;
   --primary: #247454;
-  --hero: url('/forest.jpg');
+  --hero: url('/forest-1920.webp');
   --fade: #f2f6e6;
 }
 .app[data-theme='sakura'] {
@@ -132,7 +132,7 @@
   --line: #eddee3;
   --soft: #f9eff2;
   --primary: #b3345a;
-  --hero: url('/sakura.jpg');
+  --hero: url('/sakura-1920.webp');
   --fade: #ffefed;
 }
 .flex,
@@ -209,6 +209,9 @@
   color: var(--primary);
 }
 header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -476,6 +479,34 @@ nav + .tools {
 }
 .create-board:hover .create-icon {
   transform: scale(1.06);
+}
+.sample-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.sample-tabs button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 520;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    border-color 0.18s;
+}
+.sample-tabs button:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--line));
+}
+.sample-tabs button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-accent);
 }
 .sample-page .board-title .inline-progress {
   display: none;

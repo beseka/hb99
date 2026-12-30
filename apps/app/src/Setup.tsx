@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { ArrowRight, ArrowLeft, Check, Plus, X, Download } from 'lucide-react'
 import {
   blank,
@@ -13,7 +13,7 @@ import {
   type Board,
   type Action,
 } from './model'
-import { templates, fromTemplate } from './templates'
+import { templates, fromTemplate, starters, starterBoard } from './templates'
 import { Plan, Select, summary, GoalPeriod } from './Plan'
 
 export function download(value: string) {
@@ -41,7 +41,34 @@ const intro = [
     'Yalnızca eylemleri işaretleyeceksin. Alt hedeflerin ve ana hedefin bu kayıtlara göre ilerleyecek.',
   ],
 ]
+export function discardDraft(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    /* Storage unavailable */
+  }
+}
+type Saved = { draft: Board; step: number; template: number; b: number; a: number }
+function readDraft(key: string): Saved | null {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || 'null') as Saved | null
+    if (
+      data &&
+      data.draft.branches.length === 8 &&
+      data.draft.branches.every((s) => s.actions.length === 8) &&
+      slots.includes(data.b) &&
+      slots.includes(data.a) &&
+      steps[data.step]
+    )
+      return data
+  } catch {
+    /* A damaged draft must not block setup */
+  }
+  return null
+}
+
 export default function Setup({
+  draftKey,
   current,
   guest,
   saving,
@@ -52,6 +79,7 @@ export default function Setup({
   close,
   create,
 }: {
+  draftKey: string
   current: Board | null
   guest: boolean
   saving: boolean
@@ -62,6 +90,13 @@ export default function Setup({
   close: () => void
   create: (board: Board) => void
 }) {
+  const [saved, offer] = useState(() => {
+    const saved = readDraft(draftKey)
+    if (initialDraft && saved?.draft.id !== initialDraft.id) return null
+    return saved
+  })
+  const [dirty, mark] = useState(!!initialDraft)
+  const [storageFailure, warn] = useState(false)
   const [step, move] = useState(initialDraft ? 5 : initialTemplate >= 0 ? 2 : 0)
   const [template, choose] = useState(initialTemplate)
   const [draft, set] = useState(() =>
@@ -74,6 +109,15 @@ export default function Setup({
   const [b, branch] = useState(0)
   const [a, slot] = useState(0)
   const [confirmed, consent] = useState(false)
+  useEffect(() => {
+    if (!dirty || saved) return
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ draft, step, template, b, a }))
+      warn(false)
+    } catch {
+      warn(true)
+    }
+  }, [dirty, saved, draftKey, draft, step, template, b, a])
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const named = slots.filter((i) => label(draft.branches[i]))
   const all = tasks([draft])
@@ -85,7 +129,7 @@ export default function Setup({
     (step === 2 && (!label(draft) || !validPeriod(draft))) ||
     (step === 3 && !named.length) ||
     (step === 4 && (!visible.length || !!badPlan)) ||
-    (step === 5 && !!current && !confirmed)
+    (step === 5 && (!label(draft) || !validPeriod(draft) || !!badPlan || (!!current && !confirmed)))
   function previewName(i: number) {
     if (step === 0 || (step === 1 && template < 0))
       return i < 0 ? templates[0].name : templates[0].rows[i].split('|')[0]
@@ -102,7 +146,13 @@ export default function Setup({
     window.scrollTo(0, 0)
   }
   function pick(i: number) {
-    if (template === i) return
+    if (template === i && !(i === -1 && dirty)) return
+    if (
+      dirty &&
+      !window.confirm('Şablonu değiştirmek yazdığın hedef ve eylemleri sıfırlar. Devam edilsin mi?')
+    )
+      return
+    mark(true)
     choose(i)
     const fresh = i < 0 ? blank('', today, monday) : fromTemplate(i, today, monday)
     set({ ...fresh, start: draft.start, end: draft.end })
@@ -110,6 +160,7 @@ export default function Setup({
     slot(0)
   }
   function update(item: Action) {
+    mark(true)
     group.actions[a] = item
     set({ ...draft })
   }
@@ -132,8 +183,61 @@ export default function Setup({
     create(board)
   }
   const empty = group.actions.findIndex((x) => !label(x))
+  if (saved)
+    return (
+      <section className="panel review">
+        <h1>Yarım kalan planın</h1>
+        <p>
+          {saved.draft.name || 'Yeni pano'} · {steps[saved.step]}
+        </p>
+        <button
+          className="primary"
+          onClick={() => {
+            set(saved.draft)
+            move(saved.step)
+            choose(saved.template)
+            branch(saved.b)
+            slot(saved.a)
+            offer(null)
+            mark(true)
+          }}
+        >
+          Kaldığım yerden devam et
+        </button>
+        <button className="secondary" onClick={() => download(JSON.stringify(saved.draft))}>
+          Taslağı indir
+        </button>
+        <button
+          className="text danger"
+          onClick={() => {
+            if (window.confirm('Kayıtlı taslak silinsin mi?')) {
+              discardDraft(draftKey)
+              offer(null)
+            }
+          }}
+        >
+          Taslağı sil ve baştan başla
+        </button>
+        <button className="text" onClick={close}>
+          Geri
+        </button>
+      </section>
+    )
   return (
-    <section className="setup">
+    <section className="setup" onChangeCapture={() => mark(true)}>
+      {storageFailure ? (
+        <p role="alert">
+          Taslak kaydedilemedi. Sayfayı kapatmadan önce planını indir.{' '}
+          <button className="text" onClick={() => download(JSON.stringify(draft))}>
+            İndir
+          </button>
+        </p>
+      ) : dirty ? (
+        <small>Taslağın bu tarayıcıya kaydedildi.</small>
+      ) : null}
+      {guest && step < 5 && (
+        <p>Ücretsiz dene. Panonu hesabına kaydetmek için son adımda giriş yapman gerekecek.</p>
+      )}
       <div className="line">
         <span className="eyebrow">
           Pano kurulumu · {step + 1} / {steps.length}
@@ -189,6 +293,11 @@ export default function Setup({
           <h1>{intro[step][0]}</h1>
           <p>{intro[step][1]}</p>
           {step === 0 && (
+            <button className="text" onClick={() => jump(2)}>
+              Doğrudan hedefimi yaz →
+            </button>
+          )}
+          {step === 0 && (
             <div className="method">
               <div>
                 <b>01</b>
@@ -217,6 +326,29 @@ export default function Setup({
           )}
           {step === 1 && (
             <>
+              <details className="starters">
+                <summary>Hafif başlangıç · 3 eylem</summary>
+                <p>Bir günlük, bir haftalık ve bir tek seferlik adımla başla.</p>
+                <div className="starter-choices">
+                  {starters.map(([name], i) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        if (dirty && !window.confirm('Yazdığın planı bu şablonla değiştirmek istiyor musun?'))
+                          return
+                        set(starterBoard(i, today, monday))
+                        choose(-1)
+                        branch(0)
+                        slot(0)
+                        mark(true)
+                        jump(2)
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </details>
               <div className="picks">
                 {[-1, 0, 1, 2].map((i) => (
                   <button key={i} aria-pressed={template === i} onClick={() => pick(i)}>
@@ -248,7 +380,13 @@ export default function Setup({
                   }}
                 />
               </label>
-              <GoalPeriod period={draft} change={(dates) => set({ ...draft, ...dates })} />
+              <GoalPeriod
+                period={draft}
+                change={(dates) => {
+                  mark(true)
+                  set({ ...draft, ...dates })
+                }}
+              />
             </>
           )}
           {step === 3 && (
@@ -298,6 +436,41 @@ export default function Setup({
                 }}
                 options={named.map((i) => ({ id: String(i), title: draft.branches[i].name }))}
               />
+              <details>
+                <summary>Bu alandaki eylemleri topluca düzenle</summary>
+                <div className="flex wrap">
+                  {(['daily', 'once', 'weekly'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      className="secondary"
+                      onClick={() => {
+                        if (!window.confirm('Bu alt hedefteki dolu eylemlerin sıklığı değişsin mi?')) return
+                        group.actions = group.actions.map((x) =>
+                          label(x) ? { ...x, mode, repeats: 1, weekdays: [] } : x,
+                        )
+                        mark(true)
+                        set({ ...draft })
+                      }}
+                    >
+                      {mode === 'daily' ? 'Her gün' : mode === 'once' ? 'Tek sefer' : 'Haftada bir'}
+                    </button>
+                  ))}
+                  <button
+                    className="text danger"
+                    onClick={() => {
+                      if (window.confirm('Bu alandaki tüm eylemler ve kayıtları taslaktan silinsin mi?')) {
+                        group.actions = slots.map(() => emptyAction())
+                        slot(0)
+                        mark(true)
+                        set({ ...draft })
+                      }
+                    }}
+                  >
+                    Alanı temizle
+                  </button>
+                </div>
+              </details>
+              <small>Planlamak istediğin eylemin numarasını seç.</small>
               <div className="slot-line">
                 {slots.map(
                   (i) =>
@@ -352,11 +525,39 @@ export default function Setup({
                 </p>
                 {visible.slice(0, 3).map((t) => (
                   <div key={t.b + '-' + t.a}>
-                    <b>{t.action.name}</b>
+                    <button
+                      className="text"
+                      onClick={() => {
+                        branch(t.b)
+                        slot(t.a)
+                        jump(4)
+                      }}
+                    >
+                      {t.branch.name} · {t.action.name}
+                    </button>
                     <p>{summary(t.action, draft)}</p>
                   </div>
                 ))}
-                {visible.length > 3 && <p>ve {visible.length - 3} eylem daha</p>}
+                {visible.length > 3 && (
+                  <details>
+                    <summary>Kalan {visible.length - 3} eylemi göster</summary>
+                    {visible.slice(3).map((t) => (
+                      <div key={t.b + '-' + t.a}>
+                        <button
+                          className="text"
+                          onClick={() => {
+                            branch(t.b)
+                            slot(t.a)
+                            jump(4)
+                          }}
+                        >
+                          {t.branch.name} · {t.action.name}
+                        </button>
+                        <p>{summary(t.action, draft)}</p>
+                      </div>
+                    ))}
+                  </details>
+                )}
               </div>
               {guest && <p>Panonu kaydetmek için ücretsiz hesap açabilir veya giriş yapabilirsin.</p>}
               {current && (

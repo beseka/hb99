@@ -9,4 +9,3 @@ test-results/
 .env
 .env.*
 !.env.example
->>>>>>> 029dbd6de10004d02aefe1c671127f0493ebe429

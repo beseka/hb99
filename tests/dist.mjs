@@ -40,7 +40,9 @@ try {
   await page.getByRole('button', { name: 'Öğrenme', exact: true }).click()
   await page.locator('.sample-actions strong').filter({ hasText: 'Öğrenme' }).waitFor()
   await page.locator('.access .public-cta').click()
-  await page.waitForURL(app + '/kayit')
+  await page.waitForURL(app + '/kurulum')
+  await page.locator('.setup').waitFor()
+  await page.goto(app + '/kayit')
   await page.locator('.wordmark').click()
   await page.waitForURL(web + '/')
   await page.locator('footer a').nth(1).click()
@@ -64,7 +66,8 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'Static landing, production links, account, legacy redirects and ' +
-      (guest ? 'guest onboarding' : 'board reload') + ' passed',
+      (guest ? 'guest onboarding' : 'board reload') +
+      ' passed',
   )
 } finally {
   await browser.close()

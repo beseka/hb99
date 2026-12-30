@@ -88,13 +88,19 @@ Yalnızca eylemler işaretlenebilir. Ana hedef ve alt hedefler ilerleme özetidi
 
 ## Yerel veriler
 
-Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. JSON indirme dışa aktarma içindir. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
+Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. Pano yönetiminde tekil JSON pano yedeği yüklenebilir ve son kontrolde onaylanabilir. Günlük cihaz tercihleri pano yedeğine dahil değildir. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
 
 ## Doğrulama
 
 - `pnpm test` planlama, ilerleme ve kayıt testlerini çalıştırır.
 - `pnpm test:onboarding` ayrı bir Vite sunucusunda misafir kurulumu, kayıt, Google dönüşü ve panonun korunmasını denetler. Chrome ve yerel Supabase yanıtları kullanır. Gerçek hesap oluşturmaz.
-- `pnpm test:browser` Supabase devre dışıyken iki geliştirme sunucusu ve Chrome ile masaüstü, mobil, hesap akışları ve eski adresleri sınar. Adresleri `MANDALA_URL` ve `MANDALA_WEB_URL` ile değiştirebilirsiniz.
+- `pnpm test:browser` tanıtım sunucusu açıkken geçici bir yerel Vite sunucusu ve Chrome ile masaüstü, mobil, hesap akışları ve eski adresleri sınar. Adresleri `MANDALA_URL` ve `MANDALA_WEB_URL` ile değiştirebilirsiniz.
 - `pnpm test:dist` derlenmiş iki siteyi geçici Chrome oturumunda yerel dosyalardan açar. Özel alan adları kullanıyorsanız derlemedeki `PUBLIC_APP_URL` ve `VITE_WEB_URL` değerlerini bu komutun ortamında da tanımlayın.
 - `node tests/look.mjs` ve `node tests/marketing.mjs` yerel uygulamanın ekran görüntülerini `test-results/` altında oluşturur.
->>>>>>> 029dbd6de10004d02aefe1c671127f0493ebe429
+- `pnpm test:offline` üretim derlemesinden sonra çevrimdışı açılış ve taslak kurtarma akışını Chrome ile sınar.
+
+## Cihaz tercihleri
+
+Kurulum taslakları, görünüm ayarları, günlük notlar, görev sıralaması ve tarayıcı hatırlatma saatleri kullanılan tarayıcıda saklanır. Tarayıcı bildirimleri için sayfanın açık olması ve kullanıcının izin vermesi gerekir. E-posta hatırlatmalarının sunucu kurulumu ayrıdır. Çevrimdışı başlangıç için üretim sürümünün ilk açılışında bağlantı gerekir.
+
+Tanıtım sitesinde `PUBLIC_WEB_URL` paylaşım ve site haritası adresini, `PUBLIC_SUPPORT_EMAIL` isteğe bağlı destek bağlantısını, `PUBLIC_OPERATOR_NAME` site işletmecisinin görüntülenen adını belirler.
