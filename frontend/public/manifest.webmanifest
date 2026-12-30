@@ -1,0 +1,10 @@
+{
+  "name": "BuildYou — Mandala Hedef Planı",
+  "short_name": "BuildYou",
+  "description": "9x9 Mandala Chart hedef ve alışkanlık takip uygulaması",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f4",
+  "theme_color": "#778c59",
+  "icons": []
+}

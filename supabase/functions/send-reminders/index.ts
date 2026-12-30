@@ -1,5 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4'
+import nodemailer from 'npm:nodemailer@6.9.16'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
+
+// TODO(launch): Replace temporary Gmail SMTP secrets (SMTP_HOST/SMTP_USER/SMTP_PASS)
+// with RESEND_API_KEY + verified RESEND_FROM_EMAIL before public launch.
+// When RESEND_API_KEY is set, Resend is automatically preferred over SMTP.
 
 type ReminderRow = {
   user_id: string
@@ -35,30 +40,68 @@ function timeToMinutes(hhmm: string) {
   return (h || 0) * 60 + (m || 0)
 }
 
-async function sendResendEmail(params: {
-  apiKey: string
-  from: string
+type MailPayload = {
   to: string
   subject: string
   html: string
-}) {
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: params.from,
-      to: [params.to],
-      subject: params.subject,
-      html: params.html,
-    }),
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`Resend error ${res.status}: ${text}`)
+}
+
+function createMailer() {
+  const resendKey = Deno.env.get('RESEND_API_KEY')
+  const resendFrom = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Mandala <hatirlatma@mandala.com>'
+
+  if (resendKey) {
+    return {
+      provider: 'resend' as const,
+      async send(mail: MailPayload) {
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: resendFrom,
+            to: [mail.to],
+            subject: mail.subject,
+            html: mail.html,
+          }),
+        })
+        if (!res.ok) {
+          const text = await res.text()
+          throw new Error(`Resend error ${res.status}: ${text}`)
+        }
+      },
+    }
   }
+
+  const smtpHost = Deno.env.get('SMTP_HOST')
+  const smtpPort = Number(Deno.env.get('SMTP_PORT') ?? '465')
+  const smtpUser = Deno.env.get('SMTP_USER')
+  const smtpPass = Deno.env.get('SMTP_PASS')
+  const smtpFrom = Deno.env.get('SMTP_FROM') ?? (smtpUser ? `Mandala <${smtpUser}>` : '')
+
+  if (smtpHost && smtpUser && smtpPass && smtpFrom) {
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: { user: smtpUser, pass: smtpPass },
+    })
+    return {
+      provider: 'smtp' as const,
+      async send(mail: MailPayload) {
+        await transporter.sendMail({
+          from: smtpFrom,
+          to: mail.to,
+          subject: mail.subject,
+          html: mail.html,
+        })
+      },
+    }
+  }
+
+  return null
 }
 
 Deno.serve(async (req) => {
@@ -69,9 +112,7 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const cronSecret = Deno.env.get('CRON_SECRET')
-  const resendKey = Deno.env.get('RESEND_API_KEY')
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Mandala <hatirlatma@mandala.com>'
-  const appUrl = Deno.env.get('APP_URL') ?? 'https://app.mandala.com'
+  const appUrl = Deno.env.get('APP_URL') ?? 'http://127.0.0.1:5174'
 
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: 'server_misconfigured' }, 500)
@@ -84,6 +125,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'unauthorized' }, 401)
   }
 
+  const mailer = createMailer()
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
@@ -101,6 +143,7 @@ Deno.serve(async (req) => {
   let sentDaily = 0
   let sentWeekly = 0
   let skippedNoProvider = 0
+  const errors: string[] = []
 
   for (const row of (settings ?? []) as unknown as ReminderRow[]) {
     const tz = row.profiles?.timezone || 'Europe/Istanbul'
@@ -128,22 +171,24 @@ Deno.serve(async (req) => {
         .maybeSingle()
 
       if (!already) {
-        if (resendKey) {
-          await sendResendEmail({
-            apiKey: resendKey,
-            from: fromEmail,
-            to: email,
-            subject: 'Bugünün Mandala eylemleri seni bekliyor',
-            html: `<p>Merhaba ${name},</p><p>Bugünkü eylemlerini görmek ve işaretlemek için panona göz at.</p><p><a href="${appUrl}/bugun">Bugün sayfasını aç</a></p>`,
-          })
-          await admin.from('reminder_deliveries').insert({
-            user_id: row.user_id,
-            kind: 'daily',
-            local_date: localDate,
-          })
-          sentDaily++
-        } else {
+        if (!mailer) {
           skippedNoProvider++
+        } else {
+          try {
+            await mailer.send({
+              to: email,
+              subject: 'Bugünün Mandala eylemleri seni bekliyor',
+              html: `<p>Merhaba ${name},</p><p>Bugünkü eylemlerini görmek ve işaretlemek için panona göz at.</p><p><a href="${appUrl}/bugun">Bugün sayfasını aç</a></p>`,
+            })
+            await admin.from('reminder_deliveries').insert({
+              user_id: row.user_id,
+              kind: 'daily',
+              local_date: localDate,
+            })
+            sentDaily++
+          } catch (e) {
+            errors.push(`daily:${row.user_id}:${e instanceof Error ? e.message : String(e)}`)
+          }
         }
       }
     }
@@ -158,26 +203,35 @@ Deno.serve(async (req) => {
         .maybeSingle()
 
       if (!already) {
-        if (resendKey) {
-          await sendResendEmail({
-            apiKey: resendKey,
-            from: fromEmail,
-            to: email,
-            subject: 'Haftalık Mandala ilerleme özetin',
-            html: `<p>Merhaba ${name},</p><p>Bu haftaki ilerlemeni analiz ekranında inceleyebilir, gelecek haftanı planlayabilirsin.</p><p><a href="${appUrl}/analizler">Analizleri aç</a></p>`,
-          })
-          await admin.from('reminder_deliveries').insert({
-            user_id: row.user_id,
-            kind: 'weekly',
-            local_date: localDate,
-          })
-          sentWeekly++
-        } else {
+        if (!mailer) {
           skippedNoProvider++
+        } else {
+          try {
+            await mailer.send({
+              to: email,
+              subject: 'Haftalık Mandala ilerleme özetin',
+              html: `<p>Merhaba ${name},</p><p>Bu haftaki ilerlemeni analiz ekranında inceleyebilir, gelecek haftanı planlayabilirsin.</p><p><a href="${appUrl}/analizler">Analizleri aç</a></p>`,
+            })
+            await admin.from('reminder_deliveries').insert({
+              user_id: row.user_id,
+              kind: 'weekly',
+              local_date: localDate,
+            })
+            sentWeekly++
+          } catch (e) {
+            errors.push(`weekly:${row.user_id}:${e instanceof Error ? e.message : String(e)}`)
+          }
         }
       }
     }
   }
 
-  return jsonResponse({ ok: true, sentDaily, sentWeekly, skippedNoProvider })
+  return jsonResponse({
+    ok: true,
+    provider: mailer?.provider ?? 'none',
+    sentDaily,
+    sentWeekly,
+    skippedNoProvider,
+    errors,
+  })
 })
