@@ -1,3 +1,4 @@
+import { Confirmation } from './Confirmation'
 import { Brand } from '@mandala/ui'
 import { origin, setupPath, type accountPaths } from '@mandala/config'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -16,9 +17,15 @@ import {
 } from 'lucide-react'
 import { Drawer } from './ui'
 import { hasBackend, supabase } from './lib/supabase'
-import { localizeAuthError, useAuth } from './auth/AuthContext'
+import {
+  clearAuthReason,
+  hasPendingIntent,
+  localizeAuthError,
+  readAuthReason,
+  useAuth,
+} from './auth/AuthContext'
 import { GoogleIcon } from './auth/AuthDialog'
-import { clearUserCache } from './data/idb'
+import { clearUserCache, listOutbox, readSnapshot } from './data/idb'
 import { saveReminderSettings, type ReminderSettings } from './data/sync'
 
 const webUrl = origin(import.meta.env.VITE_WEB_URL, import.meta.env.PROD, 'web')
@@ -79,9 +86,11 @@ type Route = keyof typeof accountPages
 
 export function Password({
   label = 'Şifre',
+  creating = false,
   value,
   onChange,
 }: {
+  creating?: boolean
   label?: string
   value?: string
   onChange?: (v: string) => void
@@ -92,7 +101,7 @@ export function Password({
       <label>
         {label}
         <input
-          autoComplete="off"
+          autoComplete={creating || label !== 'Şifre' ? 'new-password' : 'current-password'}
           type={visible ? 'text' : 'password'}
           placeholder="••••••••"
           value={value}
@@ -136,12 +145,37 @@ function Email({
 
 export function Account({ route }: { route: Route }) {
   const [title, copy, cta, next] = accountPages[route]
+  const [accountTheme] = useState(() => {
+    try {
+      return localStorage.getItem('mandala-auth-theme') || 'ink'
+    } catch {
+      return 'ink'
+    }
+  })
   const login = route === '/giris',
     signup = route === '/kayit',
     verify = route === '/eposta-dogrula',
     waiting = route === '/sifre-baglantisi'
   const done = route === '/hesap-hazir' || route === '/sifre-yenilendi'
 
+  const { loading, user } = useAuth()
+  const [wait, setWait] = useState(0)
+  useEffect(() => {
+    if (!wait) return
+    const timer = setTimeout(() => setWait((t) => t - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [wait])
+  useEffect(() => {
+    if (loading || !hasBackend) return
+    if (route === '/sifre-sifirla' && !user) location.replace('/baglanti-suresi-doldu')
+    if (route === '/hesap-hazir' && !user) location.replace('/giris')
+    if (route === '/sifre-yenilendi') {
+      const stamp = Number(sessionStorage.getItem('mandala-reset-ok'))
+      sessionStorage.removeItem('mandala-reset-ok')
+      if (!stamp || Date.now() - stamp > 120000) location.replace('/giris')
+    }
+    if ((login || signup) && user) location.replace('/')
+  }, [loading])
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState(() => sessionStorage.getItem('mandala-auth-email') ?? '')
   const [password, setPassword] = useState('')
@@ -150,6 +184,7 @@ export function Account({ route }: { route: Route }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  const [authReason] = useState(() => (login || signup ? readAuthReason() : ''))
 
   useEffect(() => {
     const reset = () => setBusy(false)
@@ -169,6 +204,25 @@ export function Account({ route }: { route: Route }) {
       return
     }
 
+    if (signup && !fullName.trim()) {
+      setError('Adını ve soyadını yaz.')
+      return
+    }
+    if (
+      (login || signup || route === '/sifremi-unuttum') &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      setError('Geçerli bir e-posta adresi yaz.')
+      return
+    }
+    if (login && !password) {
+      setError('Şifreni yaz.')
+      return
+    }
+    if (verify && (!email || !/^\d{6}$/.test(code))) {
+      setError(email ? '6 haneli doğrulama kodunu yaz.' : 'Önce e-posta adresini gir.')
+      return
+    }
     setBusy(true)
     try {
       if (login) {
@@ -177,6 +231,7 @@ export function Account({ route }: { route: Route }) {
           setError(localizeAuthError(err.message))
           return
         }
+        clearAuthReason()
         location.assign('/')
       } else if (signup) {
         if (password.length < 8) {
@@ -193,7 +248,8 @@ export function Account({ route }: { route: Route }) {
           return
         }
         sessionStorage.setItem('mandala-auth-email', email.trim())
-        location.assign(data.session ? '/hesap-hazir' : '/eposta-dogrula')
+        if (data.session) clearAuthReason()
+        location.assign(data.session ? (hasPendingIntent() ? '/' : '/hesap-hazir') : '/eposta-dogrula')
       } else if (verify) {
         const { error: err } = await supabase.auth.verifyOtp({
           email: email.trim(),
@@ -205,7 +261,8 @@ export function Account({ route }: { route: Route }) {
           return
         }
         sessionStorage.removeItem('mandala-auth-email')
-        location.assign('/hesap-hazir')
+        clearAuthReason()
+        location.assign(hasPendingIntent() ? '/' : '/hesap-hazir')
       } else if (route === '/sifremi-unuttum') {
         const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: location.origin + '/sifre-sifirla',
@@ -230,10 +287,13 @@ export function Account({ route }: { route: Route }) {
           setError(localizeAuthError(err.message))
           return
         }
+        sessionStorage.setItem('mandala-reset-ok', String(Date.now()))
         location.assign('/sifre-yenilendi')
       } else {
         location.assign(next)
       }
+    } catch {
+      setError('İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.')
     } finally {
       setBusy(false)
     }
@@ -241,6 +301,7 @@ export function Account({ route }: { route: Route }) {
 
   async function google() {
     if (!supabase) return
+    clearAuthReason()
     setError('')
     setBusy(true)
     const { error: err } = await supabase.auth.signInWithOAuth({
@@ -254,7 +315,7 @@ export function Account({ route }: { route: Route }) {
   }
 
   return (
-    <main className="app account-page">
+    <main className="app account-page" data-theme={accountTheme}>
       <div className="account-left">
         <Brand href={webUrl} />
         <div className="auth-content">
@@ -263,22 +324,22 @@ export function Account({ route }: { route: Route }) {
             {title}
             {!title.endsWith('?') && <span>.</span>}
           </h1>
-          <p>{copy}</p>
+          <p>{authReason || copy}</p>
+          {(verify || waiting) && (
+            <p className="mail-target">
+              {email || 'E-posta adresi bulunamadı. Aşağıdan adresini yeniden gir.'}
+            </p>
+          )}
 
           {(login || signup) && hasBackend && (
-            <button
-              type="button"
-              className="secondary"
-              style={{ width: '100%', justifyContent: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}
-              disabled={busy}
-              onClick={google}
-            >
+            <button type="button" className="secondary" disabled={busy} onClick={google}>
               <GoogleIcon />
               Google ile devam et
             </button>
           )}
 
-          <form onSubmit={submit} autoComplete="off" noValidate>
+          {(login || signup) && hasBackend && <div className="or-line">veya e-posta ile</div>}
+          <form onSubmit={submit} noValidate>
             {signup && (
               <label>
                 Ad ve soyad
@@ -291,8 +352,12 @@ export function Account({ route }: { route: Route }) {
               </label>
             )}
             {(login || signup || route === '/sifremi-unuttum') && <Email value={email} onChange={setEmail} />}
-            {(login || signup) && <Password value={password} onChange={setPassword} />}
-            {signup && <small className="pass-tip">En az 8 karakter kullan.</small>}
+            {(login || signup) && <Password creating={signup} value={password} onChange={setPassword} />}
+            {signup && (
+              <small className="pass-tip" aria-live="polite">
+                {password.length >= 8 ? 'En az 8 karakter koşulu sağlandı.' : 'En az 8 karakter kullan.'}
+              </small>
+            )}
             {login && (
               <div className="line login-options">
                 <span />
@@ -309,7 +374,7 @@ export function Account({ route }: { route: Route }) {
                   autoComplete="one-time-code"
                   placeholder="000000"
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               </label>
             )}
@@ -330,6 +395,12 @@ export function Account({ route }: { route: Route }) {
               <ArrowRight />
             </button>
           </form>
+          {signup && (
+            <p className="alternative">
+              <a href={webUrl + '/#veriler'}>Veriler ve gizlilik</a> ·{' '}
+              <a href={webUrl + '/#kullanim'}>Kullanım bilgileri</a>
+            </p>
+          )}
           {login && (
             <p className="alternative">
               Hesabın yok mu? <a href="/kayit">Ücretsiz kayıt ol</a>
@@ -344,26 +415,33 @@ export function Account({ route }: { route: Route }) {
             <div className="resend">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !email || !!wait || !hasBackend}
                 onClick={async () => {
                   if (!supabase || !email) return
+                  setWait(60)
+                  setStatus('')
                   setBusy(true)
                   setError('')
-                  if (verify) {
-                    const { error: err } = await supabase.auth.resend({ type: 'signup', email })
-                    if (err) setError(localizeAuthError(err.message))
-                    else setStatus('Doğrulama kodu tekrar gönderildi.')
-                  } else {
-                    const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
-                      redirectTo: location.origin + '/sifre-sifirla',
-                    })
-                    if (err) setError(localizeAuthError(err.message))
-                    else setStatus('Sıfırlama bağlantısı tekrar gönderildi.')
+                  try {
+                    if (verify) {
+                      const { error: err } = await supabase.auth.resend({ type: 'signup', email })
+                      if (err) setError(localizeAuthError(err.message))
+                      else setStatus('Doğrulama kodu tekrar gönderildi.')
+                    } else {
+                      const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+                        redirectTo: location.origin + '/sifre-sifirla',
+                      })
+                      if (err) setError(localizeAuthError(err.message))
+                      else setStatus('Sıfırlama bağlantısı tekrar gönderildi.')
+                    }
+                  } catch {
+                    setError('Gönderim başarısız oldu. Bağlantını kontrol et.')
+                  } finally {
+                    setBusy(false)
                   }
-                  setBusy(false)
                 }}
               >
-                Tekrar gönder
+                {wait ? 'Tekrar gönder (' + wait + ' sn)' : 'Tekrar gönder'}
               </button>
               <a href={verify ? '/kayit' : '/sifremi-unuttum'}>E-posta adresini değiştir</a>
             </div>
@@ -405,19 +483,21 @@ const headings = {
 }
 
 export function AccountPanel({
+  timezone,
   section,
   close,
   back,
   reminders,
   onRemindersSaved,
 }: {
+  timezone: string
   section: Section
   close: () => void
   back: () => void
   reminders?: ReminderSettings
   onRemindersSaved?: (r: ReminderSettings) => void
 }) {
-  const { user, signOut, openAuthModal } = useAuth()
+  const { user, signOut, goToLogin } = useAuth()
   const [page, set] = useState<keyof typeof headings>(section)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -448,6 +528,7 @@ export function AccountPanel({
   const hasPasswordIdentity = (user?.identities ?? []).some((i) => i.provider === 'email')
 
   function change(n: keyof typeof headings) {
+    setPendingLogout(false)
     set(n)
     setError('')
     setNotice('')
@@ -463,7 +544,8 @@ export function AccountPanel({
   const logout = page === 'logout'
   const danger = page === 'remove'
 
-  async function handleAction() {
+  const [pendingLogout, setPendingLogout] = useState(false)
+  async function handleAction(proceed = false) {
     setError('')
     setNotice('')
 
@@ -473,17 +555,27 @@ export function AccountPanel({
       return
     }
     if (!user || !supabase) {
-      openAuthModal('Hesap ayarlarını değiştirmek için giriş yap.')
+      goToLogin('Hesap ayarlarını değiştirmek için giriş yap.')
       return
     }
 
     setBusy(true)
     try {
       if (logout) {
-        await clearUserCache(user.id)
-        await signOut('local')
+        const pending = await listOutbox(user.id)
+        if (pending.length && !proceed) {
+          setPendingLogout(true)
+          return
+        }
+        setPendingLogout(false)
+        const err = await signOut('local')
+        if (err) {
+          setError(err)
+          return
+        }
+        if (!pending.length) await clearUserCache(user.id)
         close()
-        location.assign('/')
+        location.assign('/giris')
       } else if (page === 'sessions') {
         const err = await signOut('others')
         if (err) setError(err)
@@ -561,10 +653,21 @@ export function AccountPanel({
           setError('Hesap silinemedi. Şifre veya doğrulama kodunu kontrol et.')
           return
         }
+        const cached = await readSnapshot(user.id).catch(() => null)
+        try {
+          for (const b of [cached?.board, ...(cached?.archives ?? [])] as ({ id?: string } | null)[])
+            if (b?.id) localStorage.removeItem('mandala-days-' + b.id)
+          localStorage.removeItem('mandala-draft-' + user.id)
+          localStorage.removeItem('mandala-draft-' + user.id + '-restore')
+        } catch {
+          /* Local storage disabled */
+        }
         await clearUserCache(user.id)
         await signOut('local')
-        location.assign('/')
+        location.assign('/giris')
       }
+    } catch {
+      setError('İşlem tamamlanamadı. Bağlantını kontrol ederek yeniden dene.')
     } finally {
       setBusy(false)
     }
@@ -580,11 +683,11 @@ export function AccountPanel({
             <ArrowLeft />
             Geri
           </button>
-          {!security && (
+          {!security && !pendingLogout && (
             <button
               className={'primary' + (danger ? ' remove' : '')}
               disabled={busy || (danger && !confirm)}
-              onClick={handleAction}
+              onClick={() => handleAction()}
             >
               {busy
                 ? 'İşleniyor…'
@@ -689,6 +792,7 @@ export function AccountPanel({
       {page === 'reminders' && (
         <>
           <h3>Günlük plan</h3>
+          <p>Saat dilimi · {timezone}. Tarih ve saat ayarlarından değiştirebilirsin.</p>
           <label className="toggle">
             <input
               type="checkbox"
@@ -713,7 +817,17 @@ export function AccountPanel({
         </>
       )}
 
-      {logout && (
+      {pendingLogout && (
+        <Confirmation
+          logout
+          title="Eşitleme sürüyor"
+          description="Henüz eşitlenmemiş değişikliklerin var. Çıkış yaparsan bu kayıtlar yalnızca bu cihazda kalacak."
+          action="Çıkış yap"
+          onCancel={() => setPendingLogout(false)}
+          onConfirm={() => handleAction(true)}
+        />
+      )}
+      {logout && !pendingLogout && (
         <>
           <h3>
             <LogOut />
@@ -725,7 +839,9 @@ export function AccountPanel({
 
       {danger && (
         <>
-          <p>Hesabın, panon ve tüm ilerleme geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
+          <p role="alert">
+            Hesabın, panon ve tüm ilerleme geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.
+          </p>
           {hasPasswordIdentity ? (
             <Password label="Mevcut şifre" value={currentPassword} onChange={setCurrentPassword} />
           ) : (

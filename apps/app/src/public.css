@@ -169,7 +169,7 @@
   padding-block: 6px;
 }
 .primary.remove {
-  background: #b6262a;
+  background: var(--critical);
   color: #fff;
 }
 @media (max-width: 1120px) {
@@ -254,4 +254,24 @@
     margin-inline: -17px;
     padding-left: 17px;
   }
+}
+
+.account-page:is([data-theme='night'], [data-theme='mono']) {
+  background: var(--paper);
+  --red: var(--primary);
+}
+.account-page:is([data-theme='night'], [data-theme='mono']) .auth-art {
+  background: var(--hero) center / cover no-repeat;
+}
+.account-page:is([data-theme='night'], [data-theme='mono']) .public-cta {
+  background: var(--primary);
+  color: var(--on-accent) !important;
+}
+.account-page:is([data-theme='night'], [data-theme='mono']) input:not([type='checkbox']) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.account-page[data-theme='mono'] .wordmark img {
+  filter: brightness(0) invert(1);
 }

@@ -2,7 +2,6 @@ import { templates } from '@mandala/content'
 import { blank, shift, type Data, periodEnd } from './model'
 
 export { templates }
-
 export function fromTemplate(i: number, today: string, monday = true) {
   const t = templates[i]
   const board = blank(t.name, today, monday)
@@ -19,26 +18,24 @@ export function fromTemplate(i: number, today: string, monday = true) {
   return board
 }
 
-export function sampleBoard(today: string) {
-  const board = fromTemplate(0, today)
+export function sampleBoard(today: string, index = 0) {
+  const safeIndex = index >= 0 && index < templates.length ? index : 0
+  const board = fromTemplate(safeIndex, today)
   board.sample = true
   board.start = shift(today, -60)
   board.end = periodEnd(board.start, 3)
   board.branches.forEach((branch, b) =>
     branch.actions.forEach((a, i) => {
-      if (i === 0 && b < 5) {
-        a.mode = 'daily'
+      if (a.mode === 'daily') {
         a.logs = Array.from({ length: 18 }, (_, k) => shift(today, k - 18)).filter((_, k) =>
-          k < 12 ? (k + b) % 4 !== 0 : b < [3, 5, 2, 4, 3, 5][k - 12],
+          k < 12 ? (k + b + safeIndex) % 4 !== 0 : b < [3, 5, 2, 4, 3, 5][k - 12],
         )
         if (b === 0 || b === 3) a.logs.push(today)
       } else {
-        const r = (i * 47 + b * 37 + i * b * 7) % 101
-        a.mode = i === 1 && b < 2 ? 'weekly' : 'count'
-        a.repeats = 3
-        const n = Math.min(3, Math.floor(r / 21))
+        const r = (i * 47 + b * 37 + i * b * 7 + safeIndex * 19) % 101
+        const n = r >= 50 ? 1 : 0
         a.logs = Array.from({ length: n }, (_, j) =>
-          shift(today, -7 - ((b * 11 + i * 3 + j * 13) % 53)),
+          shift(today, -7 - ((b * 11 + i * 3 + j * 13 + safeIndex * 5) % 53)),
         ).sort()
       }
     }),

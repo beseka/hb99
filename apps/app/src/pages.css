@@ -197,17 +197,130 @@ input[type='checkbox'] {
   color: var(--muted);
   margin-top: 4px;
 }
-.warning {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--light);
-  line-height: 1.5;
+.app {
+  --critical: #b52b29;
 }
-.danger,
-.warning button {
-  color: color-mix(in srgb, #e33434 72%, var(--ink));
+.app[data-theme='night'] {
+  --critical: #ff9892;
+}
+.app[data-theme='mono'] {
+  --critical: var(--ink);
+}
+.danger {
+  color: var(--critical);
+}
+.decision {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  scroll-margin-block: 16px;
+}
+.decision-heading,
+.decision-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.decision-heading strong {
+  font-size: 16px;
+  letter-spacing: -0.03em;
+  font-weight: 630;
+}
+.decision-heading svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  color: var(--critical);
+  background: color-mix(in srgb, var(--critical) 9%, var(--surface));
+  border-radius: 10px;
+}
+.app .decision p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 12px 0 18px;
+}
+.decision-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app .decision-actions button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 13px;
+  min-height: 40px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 570;
+}
+.app .decision-actions button:last-child {
+  background: var(--critical);
+  border-color: var(--critical);
+  color: white;
+}
+.app[data-theme='night'] .decision-actions button:last-child,
+.app[data-theme='mono'] .decision-actions button:last-child {
+  color: var(--paper);
+}
+.decision-actions button:hover {
+  filter: brightness(0.93);
+}
+@media (max-width: 420px) {
+  .decision {
+    padding: 14px;
+  }
+  .app .decision-actions button {
+    flex: 1 0 auto;
+    padding-inline: 10px;
+  }
+}
+.app [role='alert']:not(.toast),
+.app.account-page p[role='status'],
+.app .explain[role='status'],
+.app .daily > p[role='status'] {
+  --signal: var(--primary);
+  position: relative;
+  padding: 12px 14px 12px 41px;
+  background: color-mix(in srgb, var(--signal) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--signal) 20%, var(--surface));
+  border-radius: 11px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.55;
+  text-align: left;
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+.app [role='alert']:not(.toast) {
+  --signal: var(--critical);
+}
+.app [role='alert']:not(.toast)::before,
+.app.account-page p[role='status']::before,
+.app .explain[role='status']::before,
+.app .daily > p[role='status']::before {
+  content: 'i';
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--signal);
+  border: 1.5px solid;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+}
+.app [role='alert']:not(.toast)::before {
+  content: '!';
 }
 .toast {
   position: fixed;
@@ -218,26 +331,38 @@ input[type='checkbox'] {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 18px;
-  background: var(--ink);
-  color: var(--surface);
+  padding: 10px 12px 10px 15px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
   border-radius: 12px;
   box-shadow: 0 4px 18px #22203733;
   white-space: nowrap;
 }
 .toast button {
-  margin-left: 14px;
+  min-height: 32px;
+  padding-inline: 6px;
+  color: var(--muted);
+  border-radius: 7px;
 }
-.toast svg {
+.toast button:hover {
+  background: var(--soft);
+}
+.toast > svg {
+  color: var(--primary);
+}
+.toast[role='alert'] > svg {
+  color: var(--critical);
+}
+.toast button svg {
   width: 16px;
 }
 .profile-edit .avatar {
   width: 58px;
   height: 58px;
-}
-.profile-edit label {
-  display: flex;
-  align-items: center;
 }
 .page {
   display: grid;

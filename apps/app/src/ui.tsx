@@ -74,10 +74,15 @@ export function Drawer({
     const el = ref.current!
     el.focus()
     function loop(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !el.querySelector('[aria-expanded=true]')) {
+        event.stopImmediatePropagation()
+        el.querySelector<HTMLButtonElement>('.drawer-head button')?.click()
+        return
+      }
       if (event.key !== 'Tab') return
       const nodes = Array.from(
         el.querySelectorAll<HTMLElement>(
-          'button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex="0"]',
+          'button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href], [tabindex="0"]',
         ),
       ).filter((n) => n.offsetParent)
       const first = nodes[0],

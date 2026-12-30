@@ -5,6 +5,13 @@ try {
   const p = await browser.newPage({ viewport: { width: 1440, height: 940 } })
   const url = process.env.MANDALA_URL || 'http://127.0.0.1:5174/'
   const web = process.env.MANDALA_WEB_URL || 'http://127.0.0.1:4321/'
+  if (process.env.MANDALA_DEMO_URL) {
+    await p.route(new URL(url).origin + '/**', (r) => {
+      const target = new URL(r.request().url())
+      target.host = new URL(process.env.MANDALA_DEMO_URL).host
+      return r.continue({ url: target.href })
+    })
+  }
   const errors = []
   p.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.url())
@@ -35,7 +42,7 @@ try {
   const preview = async (suffix) => {
     await p.locator('astro-island[ssr]:has(.sample)').waitFor({ state: 'detached' })
     await click('.pitch-buttons a[href="#ornek"]')
-    const branches = p.locator('.sample button')
+    const branches = p.locator('.sample-grid:not(.sample-actions) button')
     assert.equal(await branches.count(), 8)
     for (const button of await branches.all()) {
       await button.click()
@@ -43,14 +50,16 @@ try {
       assert.equal(await p.locator('.sample-actions span').count(), 8)
       assert.equal(await p.locator('.drawer, .overlay, .sample input').count(), 0)
     }
-    await click('.sample button')
+    await click('.sample-grid:not(.sample-actions) button')
     assert.equal(await p.locator('.sample-actions span').first().textContent(), '20 sayfa kitap oku')
-    await click('.sample-actions span')
+    await click('.sample-actions button')
+    assert.equal(await p.locator('.sample-actions button').first().getAttribute('aria-pressed'), 'true')
+    await click('.sample-actions button')
     assert.equal(await p.locator('.drawer, .overlay').count(), 0)
     await visible()
     await p.locator('.sample').screenshot({ path: 'test-results/sample' + suffix + '.png' })
     await p.locator('.benefits').screenshot({ path: 'test-results/benefits' + suffix + '.png' })
-    assert.equal(await p.locator('.benefits .public-cta').getAttribute('href'), new URL('/kayit', url).href)
+    assert.equal(await p.locator('.benefits .public-cta').getAttribute('href'), new URL('/kurulum', url).href)
   }
   await snap('landing-full', true)
   for (const theme of ['Gece', 'Lavanta', 'Orman', 'Sakura', 'Monokrom', 'Mürekkep']) {
@@ -71,7 +80,8 @@ try {
   await preview('')
   assert.equal(await p.evaluate(() => localStorage.getItem('mandala-v3')), null)
   await click('.benefits .public-cta')
-  await check('/kayit')
+  await check('/kurulum')
+  await visit('/kayit')
   await click('.account-left .wordmark')
   await p.waitForURL(new URL(web).href)
   await click('.access a')
@@ -88,13 +98,13 @@ try {
   await btn('Orman')
   await snap('six-themes')
   const cover = (selector) => p.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage)
-  assert.match(await cover('[data-art="mono"]'), /\/mono\.png/)
-  assert.match(await cover('[data-art="night"]'), /\/night\.png/)
+  assert.match(await cover('[data-art="mono"]'), /\/mono-260\.webp/)
+  assert.match(await cover('[data-art="night"]'), /\/night-260\.webp/)
   await btn('Monokrom')
   await btn('Kapat')
   await p.reload()
   assert.equal(await p.locator('.app').getAttribute('data-theme'), 'mono')
-  assert.match(await cover('.hero'), /\/mono\.png/)
+  assert.match(await cover('.hero'), /\/mono-1920\.webp/)
   assert.equal(await p.locator('.hero').evaluate((el) => getComputedStyle(el).filter), 'none')
   await snap('mono')
   await p.setViewportSize({ width: 390, height: 844 })

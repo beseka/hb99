@@ -29,7 +29,6 @@ try {
   }
   await p.setViewportSize({ width: 1000, height: 770 })
   await btn('Panonu kur')
-  await btn('Devam et')
   await btn('Sağlıklı Yaşam')
   await btn('Devam et')
   await snap('setup', '.wizard')

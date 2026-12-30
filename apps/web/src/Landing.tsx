@@ -20,7 +20,16 @@ const steps = [
   ],
 ]
 
-export function Sample({ example }: { example: { name: string; rows: string[] } }) {
+export function Sample({
+  examples,
+  signup,
+}: {
+  examples: { name: string; rows: readonly string[] }[]
+  signup: string
+}) {
+  const [index, choose] = useState(0)
+  const example = examples[index]
+  const [completed, toggle] = useState<string[]>([])
   const branches = example.rows.map((row) => row.split('|'))
   const [selected, select] = useState(0)
   const [branch, ...actions] = branches[selected]
@@ -31,10 +40,26 @@ export function Sample({ example }: { example: { name: string; rows: string[] } 
         <h2 id="sample-title">
           Hedeften <em>eyleme.</em>
         </h2>
-        <p>
-          Merkezde ana hedefin, çevresinde onu destekleyen sekiz alt hedef var. Bir alt hedef seç ve ona bağlı
-          adımları gör.
-        </p>
+        <p>Bir alt hedef seç, sonra bir eyleme dokunarak tamamla. Denemelerin kaydedilmez.</p>
+        <select
+          aria-label="Örnek hedef"
+          value={index}
+          onChange={(e) => {
+            choose(+e.target.value)
+            select(0)
+            toggle([])
+          }}
+        >
+          {examples.map((x, i) => (
+            <option value={i} key={x.name}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+        <p role="status">{completed.length} / 64 eylem tamamlandı</p>
+        <a className="quiet-action" href={signup + '?ornek=' + (index + 1)}>
+          Şablonu kullan <ArrowRight />
+        </a>
       </div>
       <div className="sample-pair">
         <div className="sample-grid" role="group" aria-label="Alt hedef seç">
@@ -50,7 +75,22 @@ export function Sample({ example }: { example: { name: string; rows: string[] } 
           <div className="sample-grid sample-actions" key={branch}>
             <strong>{branch}</strong>
             {actions.map((action) => (
-              <span key={action}>{action}</span>
+              <button
+                key={action}
+                aria-pressed={completed.includes(branch + action)}
+                onClick={() =>
+                  toggle((prev) =>
+                    prev.includes(branch + action)
+                      ? prev.filter((k) => k !== branch + action)
+                      : [...prev, branch + action],
+                  )
+                }
+              >
+                <span>
+                  {completed.includes(branch + action) ? '✓ ' : ''}
+                  {action}
+                </span>
+              </button>
             ))}
           </div>
         </div>
@@ -82,19 +122,25 @@ export function Walk({ signup }: { signup: string }) {
             Panonu oluştur <ArrowRight />
           </a>
         </div>
-        <div className="capture">
+        <a
+          className="capture"
+          href={'/screens/' + steps[step][2] + '.jpg'}
+          target="_blank"
+          rel="noopener"
+          aria-label="Ekran görüntüsünü büyüt"
+        >
           <img
             key={step}
             loading="lazy"
             src={'/screens/' + steps[step][2] + '.jpg'}
             alt={steps[step][0] + ' · Mandala uygulama ekranı'}
           />
-        </div>
+        </a>
       </section>
     </div>
   )
 }
-export function Looks() {
+export function Looks({ signup }: { signup: string }) {
   const [selected, pick] = useState(0)
   return (
     <section id="temalar" className="looks">
@@ -110,15 +156,24 @@ export function Looks() {
               {name}
             </button>
           ))}
+          <a className="quiet-action" href={signup + '?tema=' + themes[selected].id}>
+            Bu temayla başla <ArrowRight />
+          </a>
         </div>
-        <div className="look-image">
+        <a
+          className="look-image"
+          href={'/screens/' + themes[selected].id + '.jpg'}
+          target="_blank"
+          rel="noopener"
+          aria-label="Temayı büyüt"
+        >
           <img
             fetchPriority="low"
             key={selected}
             alt={themes[selected].name + ' temasında genel bakış'}
             src={'/screens/' + themes[selected].id + '.jpg'}
           />
-        </div>
+        </a>
       </div>
     </section>
   )

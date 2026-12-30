@@ -3,7 +3,7 @@ import { ArrowUpRight, Plus } from 'lucide-react'
 import { BoardView } from './BoardView'
 import { actionRatio, boardRatio, completions, precise, shortDate, target, type Cell } from './model'
 import { summary } from './Plan'
-import { sampleBoard } from './templates'
+import { sampleBoard, templates } from './templates'
 import { Drawer, Mini, Progress } from './ui'
 
 type EntryProps = {
@@ -33,7 +33,7 @@ export function FirstBoard({ today, start, inspect }: EntryProps) {
             <Plus aria-hidden="true" />
           </span>
           <strong>Pano oluştur ve başla</strong>
-          <span>Sıfırdan başla veya bir şablon seç.</span>
+          <span>Sıfırdan başla veya bir şablon seç. Tek bir eylem yeterli.</span>
         </button>
       </section>
       <ol className="welcome-steps" aria-label="Pano oluşturma adımları">
@@ -56,6 +56,8 @@ export function FirstBoard({ today, start, inspect }: EntryProps) {
 
 type SampleProps = {
   today: string
+  sampleIndex: number
+  onSelectSample: (index: number) => void
   focus?: number
   setFocus: (index?: number) => void
   full: boolean
@@ -64,24 +66,53 @@ type SampleProps = {
   selected?: Cell
   open: (cell: Cell) => void
   close: () => void
-  onUseTemplate: () => void
+  onUseTemplate: (index: number) => void
 }
 
 // Only the template index reaches setup. Example dates and logs stay in this view.
-export function SamplePreview({ today, selected, close, ...view }: SampleProps) {
-  const example = useMemo(() => sampleBoard(today), [today])
+export function SamplePreview({
+  today,
+  sampleIndex,
+  onSelectSample,
+  selected,
+  close,
+  onUseTemplate,
+  ...view
+}: SampleProps) {
+  const example = useMemo(() => sampleBoard(today, sampleIndex), [today, sampleIndex])
   const branch = selected?.b === undefined ? undefined : example.branches[selected.b]
   const action = selected?.a === undefined ? undefined : branch?.actions[selected.a]
   const ratio = action ? actionRatio(action, example) : boardRatio(example)
   return (
     <>
-      <BoardView board={example} editing={selected} {...view} />
+      {!view.full && (
+        <div className="sample-tabs" role="tablist" aria-label="Örnek panolar">
+          {templates.map((t, i) => (
+            <button
+              key={t.name}
+              type="button"
+              role="tab"
+              aria-selected={i === sampleIndex}
+              className={i === sampleIndex ? 'active' : undefined}
+              onClick={() => onSelectSample(i)}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <BoardView
+        board={example}
+        editing={selected}
+        onUseTemplate={() => onUseTemplate(sampleIndex)}
+        {...view}
+      />
       {selected && (
         <Drawer
           title={action ? 'Örnek eylem' : 'Örnek ana hedef'}
           close={close}
           footer={
-            <button className="primary" onClick={view.onUseTemplate}>
+            <button className="primary" onClick={() => onUseTemplate(sampleIndex)}>
               Şablonu kullan <ArrowUpRight />
             </button>
           }

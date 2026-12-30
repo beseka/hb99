@@ -10,12 +10,21 @@ export type PendingIntent =
   | { kind: 'tick'; actionId: string; boardId: string; b: number; a: number; day: string; done: boolean }
 
 const PENDING_KEY = 'mandala-pending-intent'
+const REASON_KEY = 'mandala-auth-reason'
 
 export function storePendingIntent(intent: PendingIntent) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(intent))
   } catch {
     /* ignore storage quota errors */
+  }
+}
+
+export function hasPendingIntent(): boolean {
+  try {
+    return Boolean(sessionStorage.getItem(PENDING_KEY))
+  } catch {
+    return false
   }
 }
 
@@ -38,25 +47,28 @@ export function clearPendingIntent() {
   }
 }
 
+export function readAuthReason(): string {
+  try {
+    return sessionStorage.getItem(REASON_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function clearAuthReason() {
+  try {
+    sessionStorage.removeItem(REASON_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 type AuthContextValue = {
   hasBackend: boolean
   loading: boolean
   session: Session | null
   user: User | null
-  authModalOpen: boolean
-  authModalReason: string
-  authStart: 'login' | 'signup'
-  openAuthModal: (reason?: string, pending?: PendingIntent) => void
-  closeAuthModal: () => void
-  signInWithPassword: (email: string, password: string) => Promise<string | null>
-  signUp: (
-    email: string,
-    password: string,
-    fullName: string,
-  ) => Promise<{ error: string | null; needsVerification: boolean }>
-  verifyEmailOtp: (email: string, token: string) => Promise<string | null>
-  resendSignupOtp: (email: string) => Promise<string | null>
-  signInWithGoogle: (redirectPath?: string) => Promise<string | null>
+  goToLogin: (reason?: string, pending?: PendingIntent) => void
   signOut: (scope?: 'local' | 'others' | 'global') => Promise<string | null>
 }
 
@@ -65,23 +77,23 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(hasBackend)
-  const [authModalOpen, setAuthModalOpen] = useState(false)
-  const [authStart, setAuthStart] = useState<'login' | 'signup'>('login')
-  const [authModalReason, setAuthModalReason] = useState('')
-
   useEffect(() => {
     if (!supabase) return
     let active = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
-      setSession(data.session)
-      setLoading(false)
-    })
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return
+        setSession(data.session)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
-      if (nextSession) setAuthModalOpen(false)
     })
     return () => {
       active = false
@@ -89,63 +101,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  function openAuthModal(reason = 'Değişikliklerini kaydetmek için giriş yap.', pending?: PendingIntent) {
-    setAuthStart(pending?.kind === 'create_board' ? 'signup' : 'login')
+  function goToLogin(reason = 'Değişikliklerini kaydetmek için giriş yap.', pending?: PendingIntent) {
     if (pending) storePendingIntent(pending)
-    setAuthModalReason(reason)
-    setAuthModalOpen(true)
-  }
-
-  function closeAuthModal() {
-    if (!session) clearPendingIntent()
-    setAuthModalOpen(false)
-    setAuthModalReason('')
-  }
-
-  async function signInWithPassword(email: string, password: string) {
-    if (!supabase) return 'Backend yapılandırılmamış.'
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    return error ? localizeAuthError(error.message) : null
-  }
-
-  async function signUp(email: string, password: string, fullName: string) {
-    if (!supabase) return { error: 'Backend yapılandırılmamış.', needsVerification: false }
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { full_name: fullName.trim() } },
-    })
-    if (error) return { error: localizeAuthError(error.message), needsVerification: false }
-    return { error: null, needsVerification: !data.session }
-  }
-
-  async function verifyEmailOtp(email: string, token: string) {
-    if (!supabase) return 'Backend yapılandırılmamış.'
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: token.trim(),
-      type: 'signup',
-    })
-    return error ? localizeAuthError(error.message) : null
-  }
-
-  async function resendSignupOtp(email: string) {
-    if (!supabase) return 'Backend yapılandırılmamış.'
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: email.trim(),
-    })
-    return error ? localizeAuthError(error.message) : null
-  }
-
-  async function signInWithGoogle(redirectPath?: string) {
-    if (!supabase) return 'Backend yapılandırılmamış.'
-    const target = redirectPath ?? location.pathname + location.search
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: location.origin + target },
-    })
-    return error ? localizeAuthError(error.message) : null
+    else clearPendingIntent()
+    try {
+      if (reason) sessionStorage.setItem(REASON_KEY, reason)
+    } catch {
+      /* ignore */
+    }
+    location.assign(pending?.kind === 'create_board' ? '/kayit' : '/giris')
   }
 
   async function signOut(scope: 'local' | 'others' | 'global' = 'local') {
@@ -161,16 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         session,
         user: session?.user ?? null,
-        authModalOpen,
-        authModalReason,
-        authStart,
-        openAuthModal,
-        closeAuthModal,
-        signInWithPassword,
-        signUp,
-        verifyEmailOtp,
-        resendSignupOtp,
-        signInWithGoogle,
+        goToLogin,
         signOut,
       }}
     >
@@ -195,5 +150,7 @@ export function localizeAuthError(message: string): string {
     return 'Doğrulama kodu geçersiz veya süresi dolmuş.'
   if (m.includes('rate limit') || m.includes('security purposes'))
     return 'Çok fazla deneme yapıldı. Bir dakika bekleyip tekrar dene.'
-  return message
+  if (m.includes('network') || m.includes('fetch')) return 'Bağlantını kontrol edip tekrar dene.'
+  if (m.includes('email') && m.includes('invalid')) return 'Geçerli bir e-posta adresi gir.'
+  return 'İşlem tamamlanamadı. Bilgilerini kontrol edip tekrar dene.'
 }
