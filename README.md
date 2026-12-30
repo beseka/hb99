@@ -51,7 +51,7 @@ Supabase değişkenleri boşsa uygulama yerel verilerle açılır. Hesap formlar
 
 ## Supabase kurulumu
 
-1. Yerel kurulumda `supabase/.env.example` örneğindeki Google OAuth değişkenlerini tanımlayın veya yerel Google sağlayıcısını devre dışı bırakın. Supabase CLI ile `supabase start` çalıştırın. Mevcut bir projede eksik geçişleri sırayla uygulayın. `20261230000200` ve `20261230000300` ayrı işlemlerde ve yeni uygulama sürümünden önce uygulanmalıdır.
+1. Yerel kurulumda `supabase/.env.example` örneğindeki Google OAuth değişkenlerini tanımlayın veya yerel Google sağlayıcısını devre dışı bırakın. Supabase CLI ile `supabase start` çalıştırın. Mevcut bir projede eksik geçişleri sırayla uygulayın. `20261230000200` ve `20261230000300` ayrı işlemlerde uygulanmalıdır. `20261230000400` uygulama tablolarına gerekli izinleri verir. Kullanıcıya özel satır erişimini RLS politikaları belirler.
 2. `apps/app/.env.local` içinde `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` değerlerini ayarlayın. İstemciye yalnızca herkese açık anahtar verin. Supabase Data API ayarlarında `api` şemasını ve Auth ayarlarında uygulamanın yönlendirme adreslerini tanımlayın. Yerel değerler `supabase/config.toml` içinde bulunur.
 3. E-posta şablonları `supabase/templates` altında, hesap silme ve hatırlatma işlevleri `supabase/functions` altındadır. Uzak ortam için ayrıca yapılandırılıp dağıtılmaları gerekir. Yerel veritabanı testlerini `supabase test db` ile çalıştırabilirsiniz.
 
@@ -61,8 +61,9 @@ Tanıtım sayfasındaki örnekte yalnızca alt hedef seçip ilgili eylemleri gö
 
 ## İlk kullanım
 
-- Ana sayfada bir örnek pano bulunur. **Panonu kur** ile sıfırdan veya bir şablonla başla. Ana hedefi ve süreyi belirle. En az bir alt hedef ve bir eylem gir. Son kontrolde onay verene dek mevcut pano değişmez.
-- Ücretsiz sürümün tek pano sınırı bu tarayıcıdaki uygulama verisine uygulanır. Hesap veya sunucu tarafında kota denetimi yoktur. Ana sayfadaki üç noktadan veya profil ayarlarındaki **Pano yönetimi** bölümünden mevcut panoyu JSON olarak indirebilir, yeniden kurabilir veya silebilirsin.
+- Supabase bağlıyken henüz panon yoksa **Pano oluştur ve başla** ile kurulumu aç. İstersen önce **Örneği incele** ile Kişisel Gelişim panosuna göz at. **Şablonu kullan** ile hedefleri ve eylemleri kendi planına uyarlayabilirsin. Örneğin ilerleme kayıtları aktarılmaz.
+- Ana hedefini, süreni, en az bir alt hedefini ve eylemini belirle. Misafir olarak ilerlersen son adımda kayıt olabilir veya giriş yapabilirsin. Mevcut hesabında pano varsa korunur. Supabase devre dışıyken yerel önizleme örnek panoyla başlar.
+- Ücretsiz hesapta tek aktif pano sınırı veritabanında uygulanır. Ana sayfadaki üç noktadan veya profil ayarlarındaki **Pano yönetimi** bölümünden mevcut panoyu JSON olarak indirebilir, yeniden kurabilir veya silebilirsin.
 - **Panom** sekmesinde bir kareye dokunarak ilgili 3 × 3 bloğa odaklan. Sağ panelden adları, notları ve eylem planlarını düzenle. **Esc** paneli kapatır. İkinci basışta tam panoya dönersin.
 - Üst menüdeki tema düğmesinden Mürekkep, Gece, Lavanta, Orman, Sakura veya Monokrom görünümünü seçebilirsin. Profil ayarları ayrıca fotoğraf, isim, haftanın ilk günü ve hareket tercihlerini içerir. **Ctrl + K** veya **⌘ + K** pano içinde arama yapar.
 
@@ -91,6 +92,7 @@ Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içind
 ## Doğrulama
 
 - `pnpm test` planlama, ilerleme ve kayıt testlerini çalıştırır.
-- `pnpm test:browser` iki geliştirme sunucusu ve Chrome ile masaüstü, mobil, hesap akışları ve eski adresleri sınar. Adresleri `MANDALA_URL` ve `MANDALA_WEB_URL` ile değiştirebilirsiniz.
+- `pnpm test:onboarding` ayrı bir Vite sunucusunda misafir kurulumu, kayıt, Google dönüşü ve panonun korunmasını denetler. Chrome ve yerel Supabase yanıtları kullanır. Gerçek hesap oluşturmaz.
+- `pnpm test:browser` Supabase devre dışıyken iki geliştirme sunucusu ve Chrome ile masaüstü, mobil, hesap akışları ve eski adresleri sınar. Adresleri `MANDALA_URL` ve `MANDALA_WEB_URL` ile değiştirebilirsiniz.
 - `pnpm test:dist` derlenmiş iki siteyi geçici Chrome oturumunda yerel dosyalardan açar. Özel alan adları kullanıyorsanız derlemedeki `PUBLIC_APP_URL` ve `VITE_WEB_URL` değerlerini bu komutun ortamında da tanımlayın.
 - `node tests/look.mjs` ve `node tests/marketing.mjs` yerel uygulamanın ekran görüntülerini `test-results/` altında oluşturur.

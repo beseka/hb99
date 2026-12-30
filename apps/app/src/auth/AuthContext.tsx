@@ -45,6 +45,7 @@ type AuthContextValue = {
   user: User | null
   authModalOpen: boolean
   authModalReason: string
+  authStart: 'login' | 'signup'
   openAuthModal: (reason?: string, pending?: PendingIntent) => void
   closeAuthModal: () => void
   signInWithPassword: (email: string, password: string) => Promise<string | null>
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(hasBackend)
   const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [authStart, setAuthStart] = useState<'login' | 'signup'>('login')
   const [authModalReason, setAuthModalReason] = useState('')
 
   useEffect(() => {
@@ -88,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   function openAuthModal(reason = 'Değişikliklerini kaydetmek için giriş yap.', pending?: PendingIntent) {
+    setAuthStart(pending?.kind === 'create_board' ? 'signup' : 'login')
     if (pending) storePendingIntent(pending)
     setAuthModalReason(reason)
     setAuthModalOpen(true)
@@ -160,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session?.user ?? null,
         authModalOpen,
         authModalReason,
+        authStart,
         openAuthModal,
         closeAuthModal,
         signInWithPassword,

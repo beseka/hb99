@@ -43,20 +43,34 @@ const intro = [
 ]
 export default function Setup({
   current,
+  guest,
+  saving,
+  initialDraft,
+  initialTemplate,
   today,
   monday,
   close,
   create,
 }: {
   current: Board | null
+  guest: boolean
+  saving: boolean
+  initialDraft: Board | null
+  initialTemplate: number
   today: string
   monday: boolean
   close: () => void
   create: (board: Board) => void
 }) {
-  const [step, move] = useState(0)
-  const [template, choose] = useState(-1)
-  const [draft, set] = useState(() => blank('', today, monday))
+  const [step, move] = useState(initialDraft ? 5 : initialTemplate >= 0 ? 2 : 0)
+  const [template, choose] = useState(initialTemplate)
+  const [draft, set] = useState(() =>
+    initialDraft
+      ? structuredClone(initialDraft)
+      : initialTemplate >= 0
+        ? fromTemplate(initialTemplate, today, monday)
+        : blank('', today, monday),
+  )
   const [b, branch] = useState(0)
   const [a, slot] = useState(0)
   const [confirmed, consent] = useState(false)
@@ -344,6 +358,7 @@ export default function Setup({
                 ))}
                 {visible.length > 3 && <p>ve {visible.length - 3} eylem daha</p>}
               </div>
+              {guest && <p>Panonu kaydetmek için ücretsiz hesap açabilir veya giriş yapabilirsin.</p>}
               {current && (
                 <div className="replacing">
                   <p>
@@ -371,8 +386,14 @@ export default function Setup({
               <ArrowLeft />
               {step ? 'Geri' : 'Vazgeç'}
             </button>
-            <button className="primary" onClick={next} disabled={invalid}>
-              {step === 5 ? 'Panoyu oluştur' : 'Devam et'}
+            <button className="primary" onClick={next} disabled={invalid || saving}>
+              {saving
+                ? 'Kaydediliyor…'
+                : step === 5
+                  ? guest
+                    ? 'Kaydet ve devam et'
+                    : 'Panoyu oluştur'
+                  : 'Devam et'}
               <ArrowRight />
             </button>
           </div>

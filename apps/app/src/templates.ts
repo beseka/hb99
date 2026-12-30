@@ -19,7 +19,7 @@ export function fromTemplate(i: number, today: string, monday = true) {
   return board
 }
 
-export function seed(today: string): Data {
+export function sampleBoard(today: string) {
   const board = fromTemplate(0, today)
   board.sample = true
   board.start = shift(today, -60)
@@ -43,8 +43,12 @@ export function seed(today: string): Data {
       }
     }),
   )
+  return board
+}
+
+export function seed(today: string): Data {
   return {
     profile: { name: 'Deniz Yılmaz', avatar: '/deniz.jpg', monday: true, motion: true, appearance: 'ink' },
-    board,
+    board: sampleBoard(today),
   }
 }

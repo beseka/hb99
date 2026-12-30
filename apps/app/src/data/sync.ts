@@ -1,4 +1,4 @@
-import type { Json } from '@mandala/supabase'
+import type { Json, User } from '@mandala/supabase'
 import { supabase } from '../lib/supabase'
 import {
   migrate,
@@ -32,6 +32,7 @@ export type SyncState = {
   pendingCount: number
   lastSyncAt: string | null
   rejectedReasons: string[]
+  incomplete?: boolean
 }
 
 const DEFAULT_REMINDERS: ReminderSettings = {
@@ -93,6 +94,28 @@ export function ensureBoardIds(board: Board): Board {
     })),
   }))
   return copy
+}
+
+// A signed-in user has an identity even before optional account data loads.
+export function sessionProfile(user: User): Profile {
+  const meta = user.user_metadata ?? {}
+  const name =
+    [meta.full_name, meta.name, user.email?.split('@')[0]]
+      .find((value) => typeof value === 'string' && value.trim())
+      ?.trim() || 'Kullanıcı'
+  const avatar =
+    [meta.avatar_url, meta.picture].find(
+      (value) => typeof value === 'string' && value.startsWith('https://'),
+    ) || ''
+  return {
+    name,
+    avatar,
+    avatarPath: avatar,
+    monday: true,
+    motion: true,
+    appearance: 'ink',
+    timezone: browserTimezone(),
+  }
 }
 
 function dbProfileToLocal(
@@ -185,48 +208,32 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
     supabase.auth.getUser(),
   ])
 
-  const error = profileErr ?? reminderErr ?? boardErr ?? archiveErr
-  if (error) throw error
+  // A failed board read must never be interpreted as permission to start over.
+  if (boardErr) throw boardErr
   if (authData.user?.id !== userId) throw new Error('Oturum değişti.')
-
-  const authUser = authData?.user
-  const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>
-  const authName =
-    String(meta.full_name ?? meta.name ?? '').trim() ||
-    (authUser?.email ? authUser.email.split('@')[0] : '') ||
-    'Kullanıcı'
-  const authAvatar = String(meta.avatar_url ?? meta.picture ?? '').trim()
-
-  const rawAvatarPath = profileRow?.avatar_path || authAvatar
-  const avatarUrl = await resolveAvatarUrl(rawAvatarPath)
+  const fallback = sessionProfile(authData.user)
+  const cached = profileErr || reminderErr || archiveErr ? await loadCachedUserData(userId) : null
+  const rawAvatarPath = profileRow?.avatar_path || fallback.avatarPath
   const profile: Profile = profileRow
     ? {
-        ...dbProfileToLocal(profileRow, avatarUrl),
+        ...dbProfileToLocal(profileRow, await resolveAvatarUrl(rawAvatarPath)),
         name:
-          profileRow.display_name && profileRow.display_name !== 'Kullanıcı'
-            ? profileRow.display_name
-            : authName,
+          profileRow.display_name.trim() && !['Kullanıcı', 'Misafir'].includes(profileRow.display_name.trim())
+            ? profileRow.display_name.trim()
+            : fallback.name,
         avatarPath: rawAvatarPath,
       }
-    : {
-        name: authName,
-        avatar: avatarUrl,
-        avatarPath: rawAvatarPath,
-        monday: true,
-        motion: true,
-        appearance: 'ink',
-        timezone: browserTimezone(),
-      }
+    : (cached?.data.profile ?? fallback)
 
   const board = (boardJson as unknown as Board | null) ?? null
-  const archives = (archiveJson ?? []) as unknown as Board[]
+  const archives = archiveErr ? (cached?.data.archives ?? []) : ((archiveJson ?? []) as unknown as Board[])
   const reminderSettings: ReminderSettings = reminderRow
     ? {
         daily_enabled: reminderRow.daily_enabled,
         daily_time: reminderRow.daily_time.slice(0, 5),
         weekly_summary: reminderRow.weekly_summary,
       }
-    : DEFAULT_REMINDERS
+    : (cached?.reminderSettings ?? DEFAULT_REMINDERS)
 
   const now = new Date().toISOString()
   const remaining = await listOutbox(userId)
@@ -245,6 +252,7 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
     reminderSettings,
     pendingCount: remaining.length,
     lastSyncAt: now,
+    incomplete: Boolean(profileErr || reminderErr || archiveErr),
     rejectedReasons,
   }
 }

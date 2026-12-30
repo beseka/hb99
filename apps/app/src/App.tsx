@@ -35,7 +35,6 @@ import {
   active,
   actionRatio,
   type OldBoard,
-  blank,
   type Board,
   type Cell,
   type Data,
@@ -44,6 +43,7 @@ import {
   type Appearance,
 } from './model'
 import { seed } from './templates'
+import { FirstBoard, SamplePreview } from './FirstBoard'
 import { Drawer, Mini, Progress, TaskRows, Activity } from './ui'
 import { BoardView, CellEditor } from './BoardView'
 import { Today, Analytics, Settings, Avatar, ThemePicker, Empty } from './Pages'
@@ -58,16 +58,20 @@ import {
   queueAndSyncBoardDelete,
   queueAndSyncBoardDiff,
   queueAndSyncProfile,
+  sessionProfile,
   syncWithServer,
   uploadAvatarFile,
   type ReminderSettings,
 } from './data/sync'
 
-const currentPage = () =>
-  Math.max(
+const currentRoute = () => ({
+  page: Math.max(
     0,
     paths.findIndex((path) => path === location.pathname),
-  )
+  ),
+  settingUp: location.pathname === setupPath,
+  sample: new URLSearchParams(location.search).get('ornek') === '1',
+})
 const pages = ['Genel bakış', 'Panom', 'Bugün', 'Analizler']
 const storageKey = 'mandala-v3'
 function legacy(key = 'mandala-v1') {
@@ -75,17 +79,6 @@ function legacy(key = 'mandala-v1') {
     return localStorage.getItem(key)
   } catch {
     return null
-  }
-}
-
-function emptyBoard(today = dateKey()): Board {
-  return { ...blank('', today), sample: true }
-}
-
-function emptyData(today = dateKey()): Data {
-  return {
-    profile: { name: 'Misafir', avatar: '', monday: true, motion: true, appearance: 'ink' },
-    board: emptyBoard(today),
   }
 }
 
@@ -107,8 +100,35 @@ type Panel =
   { kind: 'cell'; cell: Cell } | { kind: 'settings' | 'manage' | 'search' | 'help' | 'theme' | 'import' }
 
 export default function App() {
+  const { loading, user } = useAuth()
+  if (loading)
+    return (
+      <div className="app empty-state" role="status">
+        Oturumun açılıyor…
+      </div>
+    )
+  return <Workspace key={user?.id ?? 'guest'} />
+}
+
+function Workspace() {
   const { hasBackend, user, openAuthModal } = useAuth()
-  const [data, set] = useState<Data>(() => (hasBackend ? emptyData() : readGuest()))
+  const [data, set] = useState<Data>(() => {
+    if (!hasBackend) return readGuest()
+    const profile: Profile = user
+      ? sessionProfile(user)
+      : {
+          name: 'Misafir',
+          avatar: '',
+          monday: true,
+          motion: true,
+          appearance: 'ink',
+        }
+    return { profile, board: null }
+  })
+  const [accountState, setAccountState] = useState<'loading' | 'ready' | 'failed'>(user ? 'loading' : 'ready')
+  const [attempt, retry] = useState(0)
+  const [pendingDraft, setPendingDraft] = useState<Board | null>(null)
+  const [saving, setSaving] = useState(false)
   const [reminders, setReminders] = useState<ReminderSettings>({
     daily_enabled: true,
     daily_time: '09:00',
@@ -116,8 +136,7 @@ export default function App() {
   })
   const [importCandidate, setImportCandidate] = useState<Board | null>(null)
   const [today, setToday] = useState(dateKey)
-  const [page, setPage] = useState(currentPage)
-  const [settingUp, setup] = useState(() => location.pathname === setupPath)
+  const [{ page, settingUp, sample }, navigate] = useState(currentRoute)
   const [preview, previewTheme] = useState<Appearance>()
   const [panel, show] = useState<Panel | null>(null)
   const [focus, setFocus] = useState<number>()
@@ -129,7 +148,9 @@ export default function App() {
   const uid = user?.id
 
   const { board, profile } = data
-  const title = settingUp ? 'Pano kurulumu' : pages[page]
+  const firstBoard = !board
+  const inspecting = firstBoard && sample && page === 1
+  const title = settingUp ? 'Pano kurulumu' : inspecting ? 'Örnek pano' : pages[page]
   const items = tasks(board ? [board] : [])
   const nextBranch = board?.branches.findIndex((s) => !active(s)) ?? -1
   const branchCount = board?.branches.filter(active).length ?? 0
@@ -148,24 +169,24 @@ export default function App() {
     previewTheme(undefined)
   }
 
-  function go(n: number, setupMode = false, record = true) {
-    const url = setupMode ? setupPath : paths[n]
-    if (record && location.pathname !== url) history.pushState(null, '', url)
-    setPage(n)
+  function go(n: number, mode?: 'setup' | 'sample' | 'template' | 'back') {
+    const path = mode === 'setup' || mode === 'template' ? setupPath : paths[n]
+    const url = path + (mode === 'sample' || mode === 'template' ? '?ornek=1' : '')
+    if (mode !== 'back' && location.pathname + location.search !== url) history.pushState(null, '', url)
+    navigate(currentRoute())
     notify('')
     close()
-    setup(setupMode)
     setFocus(undefined)
     expand(false)
     window.scrollTo(0, 0)
   }
 
   function start() {
-    go(0, true)
+    go(0, 'setup')
   }
 
   useEffect(() => {
-    const back = () => go(currentPage(), location.pathname === setupPath, false)
+    const back = () => go(0, 'back')
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -173,19 +194,14 @@ export default function App() {
   // Hydrate authenticated user from IndexedDB + Supabase, replay pending guest intent,
   // and check for legacy localStorage boards to offer import.
   useEffect(() => {
-    if (!hasBackend) return
-    if (!uid) {
-      setImportCandidate(null)
-      close()
-      set(emptyData())
-      return
-    }
-    set(emptyData())
-
+    if (!hasBackend || !uid) return
     let cancelled = false
+    let hasCachedBoard = false
+    setAccountState('loading')
     ;(async () => {
       const cached = await loadCachedUserData(uid)
       if (!cancelled && cached) {
+        hasCachedBoard = !!cached.data.board
         set(cached.data)
         setReminders(cached.reminderSettings)
       }
@@ -193,16 +209,15 @@ export default function App() {
       if (cancelled) return
       const fresh = await syncWithServer(uid)
       if (cancelled) return
+      if (!fresh) throw new Error('Pano bilgisi alınamadı.')
       fail(false)
-      const serverHasBoard = Boolean(fresh?.data.board)
-      let currentData = fresh?.data ?? cached?.data ?? emptyData()
-      if (fresh) {
-        set(currentData)
-        setReminders(fresh.reminderSettings)
-        if (fresh.rejectedReasons.length > 0) {
-          notify('Bazı çevrimdışı değişiklikler sunucu kuralına uymadığı için uygulanamadı.')
-        }
-      }
+      const serverHasBoard = Boolean(fresh.data.board)
+      let currentData = fresh.data
+      set(currentData)
+      setReminders(fresh.reminderSettings)
+      if (fresh.incomplete) notify('Bazı hesap bilgileri yüklenemedi. Lütfen tekrar dene.')
+      else if (fresh.rejectedReasons.length > 0)
+        notify('Bazı çevrimdışı değişiklikler sunucu kuralına uymadığı için uygulanamadı.')
 
       // Replay any pending guest action stored before login / Google redirect
       const intent = consumePendingIntent()
@@ -217,6 +232,7 @@ export default function App() {
             const created = await createBoardRemote(uid, intent.board as Board, false)
             if (cancelled) return
             set({ ...currentData, board: created })
+            setPendingDraft(null)
             go(1)
             notify('Panon hesabına kaydedildi.')
           } else if (intent.kind === 'save_profile') {
@@ -237,7 +253,11 @@ export default function App() {
             notify('Pano silindi.')
           }
         } catch {
-          notify('Bekleyen işlem tamamlanamadı; lütfen tekrar dene.')
+          if (intent.kind === 'create_board') {
+            setPendingDraft(intent.board as Board)
+            go(0, 'setup')
+          }
+          notify('Bekleyen işlem tamamlanamadı. Lütfen tekrar dene.')
         }
         return
       }
@@ -247,21 +267,33 @@ export default function App() {
         const localBoard = findImportableLocalBoard(uid)
         if (localBoard) {
           setImportCandidate(localBoard)
-          show({ kind: 'import' })
         }
       }
-    })().catch(() => {
-      if (!cancelled) fail(true)
-    })
+    })()
+      .then(() => {
+        if (!cancelled) setAccountState('ready')
+      })
+      .catch(() => {
+        if (cancelled) return
+        if (hasCachedBoard) {
+          setAccountState('ready')
+          notify('Bağlantı kurulamadı. Son kaydedilen panon gösteriliyor.')
+        } else setAccountState('failed')
+      })
 
     return () => {
       cancelled = true
     }
-  }, [hasBackend, uid])
+  }, [hasBackend, uid, attempt])
 
   // Auto-sync offline outbox when browser comes back online
   useEffect(() => {
-    if (!hasBackend || !uid) return
+    if (!hasBackend || !uid || accountState === 'loading') return
+    if (accountState === 'failed') {
+      const reconnect = () => retry((n) => n + 1)
+      window.addEventListener('online', reconnect)
+      return () => window.removeEventListener('online', reconnect)
+    }
     let active = true
     const onOnline = () =>
       syncWithServer(uid)
@@ -285,7 +317,7 @@ export default function App() {
       active = false
       window.removeEventListener('online', onOnline)
     }
-  }, [hasBackend, uid])
+  }, [hasBackend, uid, accountState])
 
   // Persist to localStorage only when running without backend
   useEffect(() => {
@@ -381,6 +413,7 @@ export default function App() {
       if (e.key === 'Escape') {
         if (panel) close()
         else if (focus !== undefined) setFocus(undefined)
+        else if (inspecting && !full) go(0)
         else expand(false)
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -390,7 +423,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [panel, focus, title, settingUp, board])
+  }, [panel, focus, title, settingUp, board, inspecting, full])
 
   const matches = (name: string) =>
     name.toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr'))
@@ -406,6 +439,8 @@ export default function App() {
       : []
   const appearance = preview ?? profile.appearance ?? 'ink'
   const personal = board && !board.sample
+  const guest = hasBackend && !user
+  const ready = accountState === 'ready'
 
   return (
     <div
@@ -429,7 +464,7 @@ export default function App() {
             </svg>
             Mandala
           </button>
-          {!settingUp && (
+          {!settingUp && !firstBoard && ready && (
             <nav>
               {pages.map((name, i) => (
                 <button key={name} aria-current={page === i ? 'page' : undefined} onClick={() => go(i)}>
@@ -456,16 +491,19 @@ export default function App() {
             >
               <CircleHelp />
             </button>
-            {hasBackend && !user ? (
-              <button
-                className="secondary"
-                onClick={() => openAuthModal('Hesabına giriş yap veya ücretsiz kayıt ol.')}
-              >
-                Giriş yap
-              </button>
+            {guest ? (
+              !settingUp && (
+                <button
+                  className="secondary"
+                  onClick={() => openAuthModal('Hesabına giriş yap veya ücretsiz kayıt ol.')}
+                >
+                  Giriş yap
+                </button>
+              )
             ) : (
               <button
                 className="profile"
+                disabled={accountState === 'loading'}
                 aria-label="Profil ve ayarlar"
                 onClick={() => show({ kind: 'settings' })}
               >
@@ -478,12 +516,46 @@ export default function App() {
       </header>
       <main>
         <div
-          className={'content' + (!settingUp && page === 1 && board ? ' board-content' : '')}
-          key={settingUp ? 'setup' : page}
+          className={'content' + (!settingUp && page === 1 && (board || inspecting) ? ' board-content' : '')}
+          key={settingUp ? (sample ? 'template' : 'setup') : page}
         >
-          {settingUp ? (
+          {!ready ? (
+            <section className="hero">
+              <h1>
+                Merhaba, {profile.name.split(' ')[0]}
+                <span>.</span>
+              </h1>
+              {accountState === 'loading' ? (
+                <p role="status">Panon yükleniyor…</p>
+              ) : (
+                <>
+                  <p role="alert">Panona ulaşamadık. Bağlantını kontrol edip tekrar dene.</p>
+                  <button className="primary" onClick={() => retry((n) => n + 1)}>
+                    Tekrar dene
+                  </button>
+                </>
+              )}
+            </section>
+          ) : inspecting ? (
+            <SamplePreview
+              today={today}
+              focus={focus}
+              setFocus={setFocus}
+              full={full}
+              toggleFull={() => expand(!full)}
+              home={() => go(0)}
+              selected={panel?.kind === 'cell' ? panel.cell : undefined}
+              open={(cell) => show({ kind: 'cell', cell })}
+              close={close}
+              onUseTemplate={() => go(0, 'template')}
+            />
+          ) : settingUp ? (
             <Setup
               current={board}
+              guest={guest}
+              saving={saving}
+              initialDraft={pendingDraft}
+              initialTemplate={sample && firstBoard ? 0 : -1}
               today={today}
               monday={profile.monday}
               close={() => go(0)}
@@ -496,13 +568,19 @@ export default function App() {
                   return
                 }
                 if (hasBackend && user) {
+                  if (saving) return
+                  setSaving(true)
                   try {
                     const created = await createBoardRemote(user.id, b, Boolean(personal))
+                    setPendingDraft(null)
+                    setImportCandidate(null)
                     set({ ...data, archives: archived(), board: created })
                     go(1)
                     notify('Panon hazır. Düzenlemek için bir kare seç.')
                   } catch {
                     notify('Pano oluşturulamadı. İnternet bağlantını kontrol et.')
+                  } finally {
+                    setSaving(false)
                   }
                   return
                 }
@@ -513,46 +591,54 @@ export default function App() {
             />
           ) : (
             <>
-              {page === 0 && (
+              {(page === 0 || firstBoard) && (
                 <>
-                  <section className="hero">
+                  <section className={firstBoard ? 'hero welcome' : 'hero'}>
                     <div>
                       <CalendarDays />
                       {format(today)}
                     </div>
                     <h1>
-                      Merhaba, {profile.name.split(' ')[0]}
+                      {guest ? 'Mandala’ya hoş geldin' : 'Merhaba, ' + profile.name.split(' ')[0]}
                       <span>.</span>
                     </h1>
-                    <p>
-                      {expired ? (
-                        'Hedef süren doldu. Sonuçlarına göz at.'
-                      ) : board && today < board.start ? (
-                        'Hedefin ' + shortDate(board.start) + ' tarihinde başlıyor.'
-                      ) : planned.length ? (
-                        pending ? (
-                          <>
-                            Bugün tamamlanacak <b>{pending} eylemin</b> var.
-                          </>
-                        ) : (
-                          'Bugünün planlı eylemlerini tamamladın.'
-                        )
-                      ) : available.length ? (
-                        'Haftalık ve esnek eylemlerine göz at.'
-                      ) : board ? (
-                        'Bugün için planlanmış eylemin yok.'
-                      ) : (
-                        'İlk hedefini küçük adımlara böl.'
-                      )}
-                    </p>
-                    <button
-                      className="primary"
-                      onClick={() => (expired ? manage() : personal ? go(2) : start())}
-                    >
-                      {expired ? 'Hedefi yönet' : personal ? 'Bugüne git' : 'Panonu kur'}
-                      <ArrowRight />
-                    </button>
+                    {!firstBoard && (
+                      <>
+                        <p>
+                          {expired ? (
+                            'Hedef süren doldu. Sonuçlarına göz at.'
+                          ) : today < board.start ? (
+                            'Hedefin ' + shortDate(board.start) + ' tarihinde başlıyor.'
+                          ) : planned.length ? (
+                            pending ? (
+                              <>
+                                Bugün tamamlanacak <b>{pending} eylemin</b> var.
+                              </>
+                            ) : (
+                              'Bugünün planlı eylemlerini tamamladın.'
+                            )
+                          ) : available.length ? (
+                            'Haftalık ve esnek eylemlerine göz at.'
+                          ) : (
+                            'Bugün için planlanmış eylemin yok.'
+                          )}
+                        </p>
+                        <button
+                          className="primary"
+                          onClick={() => (expired ? manage() : personal ? go(2) : start())}
+                        >
+                          {expired ? 'Hedefi yönet' : personal ? 'Bugüne git' : 'Panonu kur'}
+                          <ArrowRight />
+                        </button>
+                      </>
+                    )}
                   </section>
+                  {firstBoard && <FirstBoard today={today} start={start} inspect={() => go(1, 'sample')} />}
+                  {firstBoard && importCandidate && (
+                    <button className="text archive-link" onClick={() => show({ kind: 'import' })}>
+                      Bu cihazdaki panoyu aktar <ChevronRight />
+                    </button>
+                  )}
                   {archives.length > 0 && (
                     <button className="text archive-link" onClick={manage}>
                       Arşivlenmiş panolar ({archives.length}) <ChevronRight />
@@ -749,16 +835,7 @@ export default function App() {
                   )}
                   {page === 3 && <Analytics today={today} board={board} items={items} open={() => go(1)} />}
                 </>
-              ) : (
-                page !== 0 && (
-                  <div className="empty-state">
-                    <h2>Henüz panon yok</h2>
-                    <button className="primary" onClick={start}>
-                      Panonu kur <ArrowRight />
-                    </button>
-                  </div>
-                )
-              )}
+              ) : null}
             </>
           )}
         </div>
@@ -813,7 +890,11 @@ export default function App() {
             }}
           />
           <p>
-            {user ? 'Tema tercihin hesabına kaydedilir.' : 'Tema ve kapak görseli bu tarayıcıda hatırlanır.'}
+            {user
+              ? 'Tema tercihin hesabına kaydedilir.'
+              : guest
+                ? 'Bu temayı oturum açana kadar deneyebilirsin.'
+                : 'Tema ve kapak görseli bu tarayıcıda hatırlanır.'}
           </p>
         </Drawer>
       )}

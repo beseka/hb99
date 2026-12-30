@@ -52,6 +52,7 @@ export function BoardView({
   toggleFull,
   home,
   editing,
+  onUseTemplate,
 }: {
   board: Board
   open: (c: Cell) => void
@@ -61,12 +62,13 @@ export function BoardView({
   toggleFull: () => void
   home: () => void
   editing?: Cell
+  onUseTemplate?: () => void
 }) {
   const branch = focus === undefined ? null : board.branches[focus]
   const ratio = branch ? branchRatio(branch, board) : boardRatio(board)
   const origin = focus === undefined ? 4 : cells.indexOf(focus)
   return (
-    <section className={'board-page' + (full ? ' full' : '')}>
+    <section className={'board-page' + (full ? ' full' : '') + (onUseTemplate ? ' sample-page' : '')}>
       <div className="board-head">
         <button
           className="icon"
@@ -77,6 +79,7 @@ export function BoardView({
         </button>
 
         <div className="board-title">
+          {onUseTemplate && <span className="eyebrow">Örnek pano</span>}
           <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h2>
           <div className="inline-progress">
             <Progress ratio={ratio} />
@@ -88,9 +91,20 @@ export function BoardView({
             Tüm pano
           </button>
         )}
-        <button className="icon" aria-label="Panoyu düzenle" title="Panoyu düzenle" onClick={() => open({})}>
-          <Settings2 />
-        </button>
+        {onUseTemplate ? (
+          <button className="primary apply-template" onClick={onUseTemplate}>
+            Şablonu kullan <ArrowUpRight />
+          </button>
+        ) : (
+          <button
+            className="icon"
+            aria-label="Panoyu düzenle"
+            title="Panoyu düzenle"
+            onClick={() => open({})}
+          >
+            <Settings2 />
+          </button>
+        )}
         <button
           className="icon"
           aria-label={full ? 'Küçült' : 'Genişlet'}
@@ -141,6 +155,10 @@ export function BoardView({
                       (!label(value) ? ' empty' : '')
                     }
                     onClick={() => {
+                      if (onUseTemplate && sub) {
+                        setFocus(branch ? undefined : b)
+                        return
+                      }
                       if (b >= 0) setFocus(b)
                       open(cell)
                     }}

@@ -152,7 +152,7 @@ try {
   await btn('Panoyu sil')
   await btn('Evet, panoyu sil')
   assert.equal((await storage()).board, null)
-  await btn('Panonu kur')
+  await btn('Pano oluştur ve başla')
   await next()
   await btn('Kişisel Gelişim')
   await next()
