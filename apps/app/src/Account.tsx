@@ -397,8 +397,8 @@ export function Account({ route }: { route: Route }) {
           </form>
           {signup && (
             <p className="alternative">
-              <a href={webUrl + '/#veriler'}>Veriler ve gizlilik</a> ·{' '}
-              <a href={webUrl + '/#kullanim'}>Kullanım bilgileri</a>
+              <a href={webUrl + '/gizlilik/'}>Gizlilik</a> ·{' '}
+              <a href={webUrl + '/kullanim/'}>Kullanım bilgileri</a>
             </p>
           )}
           {login && (

@@ -62,13 +62,34 @@ try {
     assert.equal(await p.locator('.benefits .public-cta').getAttribute('href'), new URL('/kurulum', url).href)
   }
   await snap('landing-full', true)
+  const starts = p.getByRole('link', { name: 'Ücretsiz başla', exact: true })
+  assert.equal(await starts.count(), 3)
+  for (const link of await starts.all()) {
+    assert.equal(await link.getAttribute('href'), new URL('/kurulum?basla=1', url).href)
+  }
+  assert.equal(await p.locator('#sss details').count(), 4)
+  await click('#sss summary')
+  assert.equal(await p.locator('#sss details[open]').count(), 1)
+  await click('#sss summary')
+  assert.equal(await p.locator('.look-card').count(), 6)
   for (const theme of ['Gece', 'Lavanta', 'Orman', 'Sakura', 'Monokrom', 'Mürekkep']) {
     await p.locator('.look-options').scrollIntoViewIfNeeded()
     await p.locator('astro-island[ssr]:has(.look-options)').waitFor({ state: 'detached' })
     await btn(theme)
     assert.equal(await p.locator('.look-options [aria-pressed=true]').textContent(), theme)
     await p.locator('.look-image img').evaluate((img) => img.decode())
+    const src = await p.locator('.look-image img').getAttribute('src')
+    assert.equal(await p.locator('.look-image a').getAttribute('href'), src)
+    const target = new URL(await p.locator('.looks .quiet-action').getAttribute('href'))
+    assert.equal(src, '/screens/' + target.searchParams.get('tema') + '.jpg')
   }
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await p.locator('.look-options [aria-pressed=true]').textContent(), 'Monokrom')
+  await p.keyboard.press('ArrowRight')
+  assert.equal(await p.locator('.look-options [aria-pressed=true]').textContent(), 'Mürekkep')
+  await p.locator('.looks').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await btn('Mürekkep')
+  await p.locator('.looks').screenshot({ path: 'test-results/themes-wide.png', animations: 'disabled' })
   await snap('showcase')
   for (const i of [1, 2, 0]) {
     await p.locator('.walk-copy').scrollIntoViewIfNeeded()
@@ -82,6 +103,10 @@ try {
   await click('.benefits .public-cta')
   await check('/kurulum')
   await visit('/kayit')
+  for (const path of ['/gizlilik/', '/kullanim/']) {
+    const link = new URL(path, web).href
+    await p.locator(`a[href="${link}"]`).waitFor()
+  }
   await click('.account-left .wordmark')
   await p.waitForURL(new URL(web).href)
   await click('.access a')
@@ -139,6 +164,22 @@ try {
   await snap('landing-mobile')
   await visible()
   await preview('-mobile')
+  await p.locator('.look-options').scrollIntoViewIfNeeded()
+  await p.locator('astro-island[ssr]:has(.looks)').waitFor({ state: 'detached' })
+  await btn('Gece')
+  await p.locator('.look-image img').evaluate((img) => img.decode())
+  await p.locator('.looks').screenshot({ path: 'test-results/themes-mobile.png', animations: 'disabled' })
+  for (const [path, heading] of [
+    ['/gizlilik/', 'Gizlilik'],
+    ['/kullanim/', 'Kullanım bilgileri'],
+  ]) {
+    await click(`footer a[href="${path}"]`)
+    await p.waitForURL(new URL(path, web).href)
+    assert.equal(await p.locator('h1').textContent(), heading)
+    await visible()
+    await click('nav a')
+    await p.waitForURL(new URL(web).href)
+  }
   for (const width of [320, 680, 768, 912, 1121]) {
     await p.setViewportSize({ width, height: 840 })
     await visible()

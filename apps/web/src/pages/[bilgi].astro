@@ -1,0 +1,51 @@
+---
+import { ArrowLeft } from 'lucide-react'
+import { Brand } from '@mandala/ui'
+import '@mandala/ui/base.css'
+import '@mandala/ui/brand.css'
+
+export function getStaticPaths() {
+  return [
+    { params: { bilgi: 'gizlilik' }, props: { title: 'Gizlilik', sections: [
+      ['Hesabın ve panon', 'Profilin, panon, tamamladığın eylemler ve hatırlatma tercihlerin hesabına kaydedilir. Böylece farklı cihazlarda kaldığın yerden devam edebilirsin.'],
+      ['Bu cihazda kalanlar', 'Kurulum taslakların ve günlük notların yalnızca kullandığın tarayıcıda saklanır. Tarayıcı verilerini temizlersen bu kayıtlar da silinir.'],
+      ['Tercihlerin', 'Profil ve ayarlar bölümünden hatırlatmaları yönetebilirsin. Hesabını silmek istersen önce Pano yönetimi bölümünden panonun bir kopyasını indirebilirsin.'],
+    ] } },
+    { params: { bilgi: 'kullanim' }, props: { title: 'Kullanım bilgileri', sections: [
+      ['Ücretsiz plan', 'Mandala’da aynı anda bir aktif pano kullanabilirsin. Bir hedefi sekiz alt hedefe, her alt hedefi de sekiz eyleme kadar bölebilirsin.'],
+      ['Panonu kaydetme', 'Kuruluma hesap açmadan başlayabilirsin. Panonu kaydetmek ve farklı cihazlarda kullanmak için giriş yapman gerekir.'],
+      ['Yeni bir hedefe geçerken', 'Hedef süren bittiğinde süreyi uzatabilir ya da panonu arşivleyebilirsin. Panonun bir kopyasını Pano yönetimi bölümünden indirebilirsin.'],
+    ] } },
+  ]
+}
+const { title, sections } = Astro.props
+const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/mark.svg" />
+    <title>{title} · Mandala</title>
+  </head>
+  <body class="landing">
+    <main>
+      <Brand />
+      <h1>{title}</h1>
+      {sections.map(([heading, text]) => <section><h2>{heading}</h2><p>{text}</p></section>)}
+      <nav>
+        <a href="/"><ArrowLeft /> Ana sayfaya dön</a>
+        {support && <a href={'mailto:' + support}>İletişim</a>}
+      </nav>
+    </main>
+  </body>
+</html>
+<style>
+  main { width: min(90%, 660px); margin: auto; padding: clamp(32px, 7vw, 82px) 0; }
+  h1 { font: 400 clamp(38px, 6vw, 60px)/1.1 var(--serif); margin: 58px 0 36px; }
+  section { margin-block: 28px; }
+  p { margin-top: 8px; font-size: 16px; line-height: 1.7; }
+  nav { display: flex; justify-content: space-between; padding-top: 26px; border-top: 1px solid #24211728; }
+  nav a { display: inline-flex; gap: 8px; align-items: center; color: var(--red); font-weight: 560; }
+</style>

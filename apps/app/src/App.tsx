@@ -209,20 +209,23 @@ function Workspace() {
   const liveData = useRef(data)
   liveData.current = data
   const [replacement, allowReplacement] = useState(false)
+  const freeStart = setupRequested && new URLSearchParams(location.search).get('basla') === '1'
+  const openOverview = freeStart && !!user
   const redirectToBoard =
-    setupRequested && accountState === 'ready' && !!board && !board.sample && !replacement
-  const settingUp = setupRequested && !redirectToBoard
+    setupRequested && !openOverview && accountState === 'ready' && !!board && !board.sample && !replacement
+  const settingUp = setupRequested && !openOverview && !redirectToBoard
   useEffect(() => {
-    if (!redirectToBoard) return
-    history.replaceState(null, '', paths[1])
+    if (accountState !== 'ready' || (!freeStart && !redirectToBoard)) return
+    const destination = openOverview ? paths[0] : redirectToBoard ? paths[1] : setupPath
+    history.replaceState(null, '', destination)
     navigate(currentRoute())
-  }, [redirectToBoard])
+  }, [accountState, freeStart, openOverview, redirectToBoard])
   const started = useRef(false)
   useEffect(() => {
     if (started.current || accountState !== 'ready') return
     started.current = true
     const target = pages.indexOf(display.home)
-    if (target > 0 && board && location.pathname === '/' && !pendingDraft) {
+    if (!setupRequested && target > 0 && board && location.pathname === '/' && !pendingDraft) {
       history.replaceState(null, '', paths[target])
       navigate(currentRoute())
     }
