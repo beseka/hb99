@@ -2,6 +2,7 @@
 import { ArrowRight, ArrowUpRight, LayoutGrid, Plus } from 'lucide-react'
 import { templates } from '@mandala/content'
 import { Brand } from '@mandala/ui'
+import { Visits } from '@mandala/ui/Visits'
 import torii from '@mandala/ui/assets/torii.jpg?url'
 import { Sample, Walk, Looks } from '../Landing'
 import { appUrl } from '../links'
@@ -141,6 +142,9 @@ const questions = [
         </a>
         <a href={login}>Giriş yap</a>
         <a href="#sss">Sık sorulanlar</a>
+        {import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_ANON_KEY &&
+          <Visits client:load page="landing" domain={import.meta.env.PUBLIC_ANALYTICS_DOMAIN}
+            url={import.meta.env.PUBLIC_SUPABASE_URL} apiKey={import.meta.env.PUBLIC_SUPABASE_ANON_KEY} />}
         {support && <a href={'mailto:'+support}>İletişim</a>}
         <div class="footer-meta">
           <span>© {new Date().getFullYear()} {operator||'Mandala'}</span>

@@ -1,0 +1,1646 @@
+{
+  "chrome": {
+    "version": "159.0.8154.113",
+    "layouts": 144,
+    "layoutOverflow": 0,
+    "views": [
+      "web-home",
+      "web-gizlilik",
+      "web-kullanim",
+      "web-404.html",
+      "app-giris",
+      "app-kayit",
+      "app-eposta-dogrula",
+      "app-hesap-hazir",
+      "app-sifremi-unuttum",
+      "app-sifre-baglantisi",
+      "app-sifre-sifirla",
+      "app-sifre-yenilendi",
+      "app-baglanti-suresi-doldu",
+      "app-home",
+      "app-pano",
+      "app-bugun",
+      "app-analizler",
+      "app-kurulum",
+      "app-olmayan",
+      "guest-home",
+      "guest-giris",
+      "guest-kayit",
+      "guest-panoornek1",
+      "guest-kurulumornek3"
+    ],
+    "sizes": [
+      "320x568",
+      "390x844",
+      "768x1024",
+      "844x390",
+      "1366x768",
+      "1920x1080"
+    ],
+    "checks": [
+      {
+        "label": "Redirect /giris",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /kayit",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /eposta-dogrula",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /hesap-hazir",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifremi-unuttum",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-baglantisi",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-sifirla",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-yenilendi",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /baglanti-suresi-doldu",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/pano",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/bugun",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/analizler",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/kurulum",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Hash veriler",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Hash kullanim",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "App alias",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Mobile anchor closes menu",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Sample single mark 0",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 0",
+        "pass": true,
+        "info": "Kişisel Gelişim"
+      },
+      {
+        "label": "Sample single mark 1",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 1",
+        "pass": true,
+        "info": "Sağlıklı Yaşam"
+      },
+      {
+        "label": "Sample single mark 2",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 2",
+        "pass": true,
+        "info": "Kariyer Planı"
+      },
+      {
+        "label": "FAQ Mandala ücretsiz mi?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Hesap açmadan deneyebilir miyim?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Başlamak için tüm panoyu doldurmalı mıyım?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Bir günü kaçırırsam ne olur?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Mürekkep",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Gece",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Lavanta",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Orman",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Sakura",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Monokrom",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Opening 3x3 keeps keyboard focus inside grid",
+        "pass": false,
+        "info": [
+          "BODY",
+          ""
+        ]
+      },
+      {
+        "label": "Escape protects edits",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Second Escape cancels discard",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Browser Back protects edits",
+        "pass": false,
+        "info": "https://app.mandala.com/"
+      },
+      {
+        "label": "Only one confirmation visible",
+        "pass": false,
+        "info": 2
+      },
+      {
+        "label": "Cancel asks for dirty edit confirmation",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "9x9 all 72 rightward keyboard transitions",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Turkish I search",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "No results",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Search reset",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Full screen Escape",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Corrupt cache { renders recovery",
+        "pass": true,
+        "info": []
+      },
+      {
+        "label": "Corrupt cache { retained for recovery",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Corrupt cache {} renders recovery",
+        "pass": false,
+        "info": [
+          [
+            "https://app.mandala.com/",
+            "Cannot read properties of undefined (reading 'appearance')"
+          ]
+        ]
+      },
+      {
+        "label": "Corrupt cache {} retained for recovery",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Day note reload",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "New day separate note",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Future checks disabled",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "5MB upload boundary rejection",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Impossible date rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Backup missing all branches and actions blocked",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Restored board has named actions",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Missing name",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Invalid email",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Short password",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Reveal password",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "OTP non-digits stripped",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Missing address has visible matching instructions",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Resend unavailable without email",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Recovery without session redirects",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Ready without session redirects",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Login failure leaves retry button",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Guest can change suggested setup theme",
+        "pass": true,
+        "info": "sakura"
+      },
+      {
+        "label": "Invalid sample fallback",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Requested template after discarding draft",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Long labels fit /",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /pano",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /bugun",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /analizler",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Landscape automatic layout",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Rotation respects automatic layout",
+        "pass": false,
+        "info": {
+          "rotated": [
+            380,
+            766,
+            81
+          ],
+          "fresh": 9
+        }
+      },
+      {
+        "label": "Manual view resets on reload with Automatic",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "System theme responds",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Default board applied immediately",
+        "pass": true,
+        "info": 81
+      },
+      {
+        "label": "Default board persisted",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Print board hides navigation",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "366-day custom analytics",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "367-day period rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Inverted period rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "CSV has 7 dates and exact total",
+        "pass": true,
+        "info": 18
+      },
+      {
+        "label": "Section anchor #ornek",
+        "pass": true,
+        "info": 112
+      },
+      {
+        "label": "Section anchor #neden",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #nasil",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #temalar",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #sss",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Sitemap has public info pages",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Landing without scripts",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "No-script app provides fallback",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Whitespace rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Inverted goal dates blocked",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Single leap day allowed",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 0",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count -1",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 1.5",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 8",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 7",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Two marks in single day rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Guest plan asks for signup",
+        "pass": true,
+        "info": null
+      }
+    ],
+    "axe": [
+      {
+        "label": "web-home",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 2,
+            "examples": [
+              [
+                "#temalar > .kicker",
+                "Fix any of the following:\n  Element has insufficient color contrast of 4.43 (foreground color: #c93521, background color: #f0ece3, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "#temalar > .quiet-action",
+                "Fix any of the following:\n  Element has insufficient color contrast of 4.43 (foreground color: #c93521, background color: #f0ece3, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "web-gizlilik",
+        "issues": []
+      },
+      {
+        "label": "app-home",
+        "issues": []
+      },
+      {
+        "label": "app-pano",
+        "issues": [
+          {
+            "id": "page-has-heading-one",
+            "n": 1,
+            "examples": [
+              [
+                "html",
+                "Fix all of the following:\n  Page must have a level-one heading"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "app-bugun",
+        "issues": []
+      },
+      {
+        "label": "app-analizler",
+        "issues": []
+      },
+      {
+        "label": "app-kurulum",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 9,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "guest-home",
+        "issues": []
+      },
+      {
+        "label": "guest-giris",
+        "issues": []
+      },
+      {
+        "label": "guest-kayit",
+        "issues": []
+      },
+      {
+        "label": "guest-panoornek1",
+        "issues": [
+          {
+            "id": "page-has-heading-one",
+            "n": 1,
+            "examples": [
+              [
+                "html",
+                "Fix all of the following:\n  Page must have a level-one heading"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-ink",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 9,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-night",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.97 (foreground color: #a9b2be, background color: #6b5d4b, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.97 (foreground color: #a9b2be, background color: #6b5d4b, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-forest",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.96 (foreground color: #5e7167, background color: #accabe, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.96 (foreground color: #5e7167, background color: #accabe, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-fuji",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 3.15 (foreground color: #686781, background color: #c9bef2, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 3.15 (foreground color: #686781, background color: #c9bef2, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-sakura",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #80666e, background color: #e2b2c0, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #80666e, background color: #e2b2c0, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-mono",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.68 (foreground color: #b4b4b4, background color: #686868, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.68 (foreground color: #b4b4b4, background color: #686868, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "missing": [],
+    "errors": []
+  },
+  "msedge": {
+    "version": "159.0.4402.78",
+    "layouts": 144,
+    "layoutOverflow": 0,
+    "views": [
+      "web-home",
+      "web-gizlilik",
+      "web-kullanim",
+      "web-404.html",
+      "app-giris",
+      "app-kayit",
+      "app-eposta-dogrula",
+      "app-hesap-hazir",
+      "app-sifremi-unuttum",
+      "app-sifre-baglantisi",
+      "app-sifre-sifirla",
+      "app-sifre-yenilendi",
+      "app-baglanti-suresi-doldu",
+      "app-home",
+      "app-pano",
+      "app-bugun",
+      "app-analizler",
+      "app-kurulum",
+      "app-olmayan",
+      "guest-home",
+      "guest-giris",
+      "guest-kayit",
+      "guest-panoornek1",
+      "guest-kurulumornek3"
+    ],
+    "sizes": [
+      "320x568",
+      "390x844",
+      "768x1024",
+      "844x390",
+      "1366x768",
+      "1920x1080"
+    ],
+    "checks": [
+      {
+        "label": "Redirect /giris",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /kayit",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /eposta-dogrula",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /hesap-hazir",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifremi-unuttum",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-baglantisi",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-sifirla",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /sifre-yenilendi",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /baglanti-suresi-doldu",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/pano",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/bugun",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/analizler",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Redirect /app/kurulum",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Hash veriler",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Hash kullanim",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "App alias",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Mobile anchor closes menu",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Sample single mark 0",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 0",
+        "pass": true,
+        "info": "Kişisel Gelişim"
+      },
+      {
+        "label": "Sample single mark 1",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 1",
+        "pass": true,
+        "info": "Sağlıklı Yaşam"
+      },
+      {
+        "label": "Sample single mark 2",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Template transfer 2",
+        "pass": true,
+        "info": "Kariyer Planı"
+      },
+      {
+        "label": "FAQ Mandala ücretsiz mi?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Hesap açmadan deneyebilir miyim?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Başlamak için tüm panoyu doldurmalı mıyım?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "FAQ Bir günü kaçırırsam ne olur?",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Mürekkep",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Gece",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Lavanta",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Orman",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Sakura",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Theme Monokrom",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Opening 3x3 keeps keyboard focus inside grid",
+        "pass": false,
+        "info": [
+          "BODY",
+          ""
+        ]
+      },
+      {
+        "label": "Escape protects edits",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Second Escape cancels discard",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Browser Back protects edits",
+        "pass": false,
+        "info": "https://app.mandala.com/"
+      },
+      {
+        "label": "Only one confirmation visible",
+        "pass": false,
+        "info": 2
+      },
+      {
+        "label": "Cancel asks for dirty edit confirmation",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "9x9 all 72 rightward keyboard transitions",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Turkish I search",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "No results",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Search reset",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Full screen Escape",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Corrupt cache { renders recovery",
+        "pass": true,
+        "info": []
+      },
+      {
+        "label": "Corrupt cache { retained for recovery",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Corrupt cache {} renders recovery",
+        "pass": false,
+        "info": [
+          [
+            "https://app.mandala.com/",
+            "Cannot read properties of undefined (reading 'appearance')"
+          ]
+        ]
+      },
+      {
+        "label": "Corrupt cache {} retained for recovery",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Day note reload",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "New day separate note",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Future checks disabled",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "5MB upload boundary rejection",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Impossible date rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Backup missing all branches and actions blocked",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Restored board has named actions",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Missing name",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Invalid email",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Short password",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Reveal password",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "OTP non-digits stripped",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Missing address has visible matching instructions",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Resend unavailable without email",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Recovery without session redirects",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Ready without session redirects",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Login failure leaves retry button",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Guest can change suggested setup theme",
+        "pass": true,
+        "info": "sakura"
+      },
+      {
+        "label": "Invalid sample fallback",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Requested template after discarding draft",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Long labels fit /",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /pano",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /bugun",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Long labels fit /analizler",
+        "pass": true,
+        "info": [
+          320,
+          320
+        ]
+      },
+      {
+        "label": "Landscape automatic layout",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Rotation respects automatic layout",
+        "pass": false,
+        "info": {
+          "rotated": [
+            380,
+            766,
+            81
+          ],
+          "fresh": 9
+        }
+      },
+      {
+        "label": "Manual view resets on reload with Automatic",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "System theme responds",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Default board applied immediately",
+        "pass": true,
+        "info": 81
+      },
+      {
+        "label": "Default board persisted",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Print board hides navigation",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "366-day custom analytics",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "367-day period rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Inverted period rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "CSV has 7 dates and exact total",
+        "pass": true,
+        "info": 18
+      },
+      {
+        "label": "Section anchor #ornek",
+        "pass": true,
+        "info": 112
+      },
+      {
+        "label": "Section anchor #neden",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #nasil",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #temalar",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Section anchor #sss",
+        "pass": true,
+        "info": 88
+      },
+      {
+        "label": "Sitemap has public info pages",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Landing without scripts",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "No-script app provides fallback",
+        "pass": false,
+        "info": null
+      },
+      {
+        "label": "Whitespace rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Inverted goal dates blocked",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Single leap day allowed",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 0",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count -1",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 1.5",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 8",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Weekly count 7",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Two marks in single day rejected",
+        "pass": true,
+        "info": null
+      },
+      {
+        "label": "Guest plan asks for signup",
+        "pass": true,
+        "info": null
+      }
+    ],
+    "axe": [
+      {
+        "label": "web-home",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 2,
+            "examples": [
+              [
+                "#temalar > .kicker",
+                "Fix any of the following:\n  Element has insufficient color contrast of 4.43 (foreground color: #c93521, background color: #f0ece3, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "#temalar > .quiet-action",
+                "Fix any of the following:\n  Element has insufficient color contrast of 4.43 (foreground color: #c93521, background color: #f0ece3, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "web-gizlilik",
+        "issues": []
+      },
+      {
+        "label": "app-home",
+        "issues": []
+      },
+      {
+        "label": "app-pano",
+        "issues": [
+          {
+            "id": "page-has-heading-one",
+            "n": 1,
+            "examples": [
+              [
+                "html",
+                "Fix all of the following:\n  Page must have a level-one heading"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "app-bugun",
+        "issues": []
+      },
+      {
+        "label": "app-analizler",
+        "issues": []
+      },
+      {
+        "label": "app-kurulum",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 9,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "guest-home",
+        "issues": []
+      },
+      {
+        "label": "guest-giris",
+        "issues": []
+      },
+      {
+        "label": "guest-kayit",
+        "issues": []
+      },
+      {
+        "label": "guest-panoornek1",
+        "issues": [
+          {
+            "id": "page-has-heading-one",
+            "n": 1,
+            "examples": [
+              [
+                "html",
+                "Fix all of the following:\n  Page must have a level-one heading"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-ink",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 9,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.82 (foreground color: #6e6e6b, background color: #eeb2ad, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-night",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.97 (foreground color: #a9b2be, background color: #6b5d4b, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.97 (foreground color: #a9b2be, background color: #6b5d4b, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-forest",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.96 (foreground color: #5e7167, background color: #accabe, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.96 (foreground color: #5e7167, background color: #accabe, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-fuji",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 3.15 (foreground color: #686781, background color: #c9bef2, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 3.15 (foreground color: #686781, background color: #c9bef2, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-sakura",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #80666e, background color: #e2b2c0, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #80666e, background color: #e2b2c0, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "label": "setup-mono",
+        "issues": [
+          {
+            "id": "color-contrast",
+            "n": 8,
+            "examples": [
+              [
+                "div[data-filled=\"true\"]:nth-child(1) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.68 (foreground color: #b4b4b4, background color: #686868, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ],
+              [
+                "div[data-filled=\"true\"]:nth-child(2) > small",
+                "Fix any of the following:\n  Element has insufficient color contrast of 2.68 (foreground color: #b4b4b4, background color: #686868, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "missing": [],
+    "errors": []
+  },
+  "localSupabase": [
+    {
+      "label": "Signup and OTP via UI",
+      "pass": true
+    },
+    {
+      "label": "New board",
+      "pass": true
+    },
+    {
+      "label": "Save goal response",
+      "pass": true
+    },
+    {
+      "label": "Note length retained or explicit limit",
+      "pass": false,
+      "detail": {
+        "before": 2010,
+        "after": 2000
+      }
+    },
+    {
+      "label": "Damaged image rejected",
+      "pass": true
+    },
+    {
+      "label": "Oversized image warning",
+      "pass": true
+    },
+    {
+      "label": "Cropped avatar after reload",
+      "pass": true
+    },
+    {
+      "label": "Avatar removed in UI",
+      "pass": true
+    },
+    {
+      "label": "Blank reminder time has actionable explanation",
+      "pass": false,
+      "detail": "rejected"
+    },
+    {
+      "label": "Current password autocomplete",
+      "pass": false,
+      "detail": "new-password"
+    },
+    {
+      "label": "Mismatched passwords blocked",
+      "pass": true
+    },
+    {
+      "label": "Deletion disabled until confirmation",
+      "pass": true
+    },
+    {
+      "label": "Address after UI reports success",
+      "pass": false
+    }
+  ]
+}

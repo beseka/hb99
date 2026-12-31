@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { dashboardPaths, setupPath } from '@mandala/config'
+import { lazy, Suspense } from 'react'
+import { dashboardPaths, setupPath, origin } from '@mandala/config'
+import { Visits } from '@mandala/ui/Visits'
+import { measure } from './lib/visits'
 import App from './App'
 import { Account, accountPages } from './Account'
 import { AuthProvider } from './auth/AuthContext'
@@ -20,9 +23,16 @@ const rawPath =
 const path = rawPath === '/login' ? '/giris' : rawPath
 if (path !== location.pathname) history.replaceState(null, '', path + location.search + location.hash)
 const route = Object.hasOwn(accountPages, path) ? (path as keyof typeof accountPages) : null
+const Admin = lazy(() => import('./admin/Admin'))
+const admin = path === '/admin'
+const adminLogin = route === '/giris' && new URLSearchParams(location.search).get('yonetim') === '1'
 createRoot(document.getElementById('root')!).render(
   <AuthProvider>
-    {route ? (
+    {admin ? (
+      <Suspense fallback={<p role="status">Yönetim paneli yükleniyor…</p>}>
+        <Admin />
+      </Suspense>
+    ) : route ? (
       <Account route={route} />
     ) : [...dashboardPaths, setupPath].some((p) => p === path) ? (
       <App />
@@ -35,6 +45,12 @@ createRoot(document.getElementById('root')!).render(
           Mandala’ya dön
         </a>
       </main>
+    )}
+    {measure && !admin && !adminLogin && (!route || route === '/giris' || route === '/kayit') && (
+      <Visits
+        domain={import.meta.env.VITE_ANALYTICS_DOMAIN}
+        privacy={origin(import.meta.env.VITE_WEB_URL, import.meta.env.PROD, 'web') + '/gizlilik/'}
+      />
     )}
   </AuthProvider>,
 )
