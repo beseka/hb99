@@ -206,7 +206,7 @@ details p {
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.review div {
+.review > div:not(.decision) {
   border-top: 1px solid var(--line);
   padding-top: 12px;
   font-size: 13px;
