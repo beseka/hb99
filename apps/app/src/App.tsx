@@ -39,6 +39,8 @@ import {
   upgrade,
   timeline,
   shortDate,
+  validPeriod,
+  validDate,
   active,
   actionRatio,
   type OldBoard,
@@ -102,10 +104,47 @@ function legacy(key = 'mandala-v1') {
   }
 }
 
-function readGuest(): Data {
+function readableBoard(board: Board) {
+  return (
+    board &&
+    validPeriod(board) &&
+    typeof board.name === 'string' &&
+    Array.isArray(board.branches) &&
+    board.branches.length === 8 &&
+    board.branches.every(
+      (branch) =>
+        typeof branch?.name === 'string' &&
+        Array.isArray(branch.actions) &&
+        branch.actions.length === 8 &&
+        branch.actions.every(
+          (action) =>
+            typeof action?.name === 'string' &&
+            Array.isArray(action.weekdays) &&
+            Array.isArray(action.logs) &&
+            action.logs.every(validDate),
+        ),
+    )
+  )
+}
+
+function readGuest(): Data | string {
+  const saved = legacy(storageKey)
+  if (saved !== null) {
+    try {
+      const value: Data = JSON.parse(saved)
+      if (
+        typeof value?.profile?.name === 'string' &&
+        (value.board === null || readableBoard(value.board)) &&
+        (value.archives === undefined ||
+          (Array.isArray(value.archives) && value.archives.every(readableBoard)))
+      )
+        return value
+    } catch {
+      // Never let the normal autosave replace a damaged local board.
+    }
+    return saved
+  }
   try {
-    const saved = localStorage.getItem(storageKey)
-    if (saved) return JSON.parse(saved)
     const prior = legacy('mandala-v2')
     if (prior) return upgrade(JSON.parse(prior), dateKey())
     const previous = legacy()
@@ -123,7 +162,7 @@ type Panel =
   | { kind: 'settings' | 'search' | 'help' | 'theme' | 'import' }
 
 export default function App() {
-  const { loading, user } = useAuth()
+  const { loading, user, hasBackend } = useAuth()
   if (loading) {
     let theme = 'ink'
     try {
@@ -138,13 +177,52 @@ export default function App() {
       </div>
     )
   }
-  return <Workspace key={user?.id ?? 'guest'} />
+  return hasBackend ? <Workspace key={user?.id ?? 'guest'} /> : <LocalWorkspace />
 }
 
-function Workspace() {
+function LocalWorkspace() {
+  const [initial, setInitial] = useState(readGuest)
+  const [error, setError] = useState('')
+  if (typeof initial !== 'string') return <Workspace localData={initial} />
+  function download(raw: string) {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
+    link.download = 'mandala-kurtarma.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  }
+  return (
+    <main className="app not-found" data-theme="ink">
+      <h1>Bu cihazdaki pano okunamadı</h1>
+      <p>
+        Kaydın korundu. Dosyayı indirebilir veya bir kopyasını bu tarayıcıda saklayıp yeniden başlayabilirsin.
+      </p>
+      <button className="secondary" onClick={() => download(initial)}>
+        Kaydı indir
+      </button>
+      <button
+        className="primary"
+        onClick={() => {
+          try {
+            if (localStorage.getItem(storageKey) !== initial) return location.reload()
+            localStorage.setItem(storageKey + '-recovery-' + Date.now(), initial)
+            setInitial(seed(dateKey()))
+          } catch {
+            setError('Kopya oluşturulamadı. Kaydın değiştirilmedi. Tarayıcıda yer açıp tekrar dene.')
+          }
+        }}
+      >
+        Kopyasını sakla ve yeniden başla
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </main>
+  )
+}
+
+function Workspace({ localData }: { localData?: Data }) {
   const { hasBackend, user, goToLogin } = useAuth()
   const [data, set] = useState<Data>(() => {
-    if (!hasBackend) return readGuest()
+    if (localData) return localData
     const profile: Profile = user
       ? sessionProfile(user)
       : {
@@ -301,8 +379,12 @@ function Workspace() {
     history.replaceState(null, '', location.pathname + (nextSearch ? '?' + nextSearch : '') + location.hash)
   }
 
+  const guardHistory = useRef<(() => void) | null>(null)
   useEffect(() => {
-    const back = () => go(0, 'back')
+    const back = () => {
+      if (guardHistory.current) guardHistory.current()
+      else go(0, 'back')
+    }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -1266,6 +1348,7 @@ function Workspace() {
       )}
       {panel?.kind === 'cell' && board && (
         <CellEditor
+          guardHistory={guardHistory}
           key={panel.cell.b + '-' + panel.cell.a}
           navigate={(cell) => show({ kind: 'cell', cell })}
           board={board}

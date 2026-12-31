@@ -4,34 +4,15 @@
   html:has(.landing .pitch) {
     scroll-behavior: smooth;
   }
-  .landing main .reveal {
-    animation: landing-rise 580ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-  .landing main .reveal:focus-within {
-    animation: none;
-  }
-  .landing main :is(.story img, .capture, .look-fan, .sample-pair).reveal {
+  .landing main :is(.story img, .capture, .look-fan, .sample-pair) {
     --entry-scale: 0.96;
-    animation-duration: 760ms;
   }
-  .landing main :is(.story > div, .capture, .sample-pair, .looks h2, .look-options).reveal {
-    animation-delay: 70ms;
+  .landing main :is(.story > div, .capture, .sample-pair, .looks h2, .look-options) {
+    --entry-delay: 70;
   }
-  .questions details.reveal:nth-child(2) { animation-delay: 45ms }
-  .questions details.reveal:nth-child(3) { animation-delay: 90ms }
-  .questions details.reveal:nth-child(4) { animation-delay: 135ms }
-}
-@keyframes landing-rise {
-  from {
-    opacity: 0;
-    translate: 0 clamp(14px, 2vw, 30px);
-    scale: var(--entry-scale, 1);
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-    scale: 1;
-  }
+  .questions details:nth-child(2) { --entry-delay: 45 }
+  .questions details:nth-child(3) { --entry-delay: 90 }
+  .questions details:nth-child(4) { --entry-delay: 135 }
 }
 .landing footer,
 .pitch-buttons,
@@ -270,6 +251,7 @@
   animation: fade 0.34s;
 }
 .looks {
+  --red: #b62e1c;
   padding: clamp(54px, 5vw, 80px) 0;
   background: #f0ece3;
   text-align: center;

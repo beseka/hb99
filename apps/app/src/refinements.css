@@ -32,7 +32,7 @@
 }
 .preview-grid small {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--ink);
 }
 .board-head h2 {
   white-space: nowrap;
@@ -771,14 +771,6 @@
 .app .legend {
   font-size: 12px;
   flex-wrap: wrap;
-}
-.app .checkbox {
-  position: relative;
-}
-.app .checkbox:before {
-  content: '';
-  position: absolute;
-  inset: -8px;
 }
 @media (max-width: 360px) {
   .app .mast nav button {

@@ -181,7 +181,23 @@ const structuredData = [
             for (const { target, isIntersecting } of entries) {
               if (!isIntersecting) continue
               observer.unobserve(target)
-              if (!target.matches(':focus-within')) target.classList.add('reveal')
+              if (target.matches(':focus-within')) continue
+              // React may still be hydrating a visible island. Animate without
+              // changing any of the class attributes rendered by the server.
+              const style = getComputedStyle(target)
+              const scale = style.getPropertyValue('--entry-scale').trim()
+              const animation = target.animate([
+                { opacity: 0, translate: '0 clamp(14px, 2vw, 30px)', scale: scale || '1' },
+                { opacity: 1, translate: '0 0', scale: '1' },
+              ], {
+                duration: scale ? 760 : 580,
+                delay: Number(style.getPropertyValue('--entry-delay')),
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'backwards',
+              })
+              const cancel = () => animation.cancel()
+              target.addEventListener('focusin', cancel, { once: true })
+              animation.onfinish = () => target.removeEventListener('focusin', cancel)
             }
           })
           const parts = document.querySelectorAll(

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-const root = 'test-results/frontend-qa'
+const root = process.env.QA_FRONTEND_OUT || 'test-results/frontend-qa'
 const channel = process.env.QA_BROWSER || 'chrome'
 const out = root + '/' + channel + (process.argv.includes('extra') ? '-extra' : '')
 await mkdir(out, { recursive: true })
@@ -14,10 +14,13 @@ const web = 'https://mandala.com',
 const api = 'http://127.0.0.1:59998'
 const { build } = createRequire(new URL('../apps/app/package.json', import.meta.url))('vite')
 if (process.argv.includes('--build')) {
+  process.env.VITE_SUPABASE_URL = 'https://api.mandala.test'
+  process.env.VITE_SUPABASE_ANON_KEY = 'sb_publishable_testonly'
+  process.env.VITE_WEB_URL = web
   for (const enabled of [false, true])
     await build({
       root: resolve('apps/app'),
-      envFile: false,
+      envDir: resolve(root),
       logLevel: 'error',
       define: {
         'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(enabled ? api : ''),
@@ -73,6 +76,7 @@ const start = async (width = 390, height = 844, settings = {}) => {
 }
 const go = async (p, path, origin = app) => {
   await p.goto(origin + path)
+  if (origin !== web) await p.locator('#root > .app:not(.session-start)').first().waitFor()
   await p.evaluate(() => document.fonts.ready)
   await p.waitForTimeout(75)
 }
@@ -94,7 +98,7 @@ const scenario = async (label, fn) => {
   await save()
 }
 const audit = async (p, label) => {
-  const axePath = root + '/node_modules/axe-core/axe.min.js'
+  const axePath = 'test-results/frontend-qa/node_modules/axe-core/axe.min.js'
   if (!existsSync(axePath)) return
   await p.addScriptTag({ path: axePath })
   const issues = await p.evaluate(async () =>
@@ -257,7 +261,8 @@ async function landing() {
   )
   await p.locator('astro-island[ssr]:has(.sample)').waitFor({ state: 'detached' })
   for (let i = 0; i < 3; i++) {
-    await p.locator('select').selectOption(String(i))
+    await p.locator('.sample [role=combobox]').click()
+    await p.getByRole('option').nth(i).click()
     const name = await p.locator('.sample-grid strong').first().textContent()
     await p.locator('.sample-grid:not(.sample-actions) button').last().tap()
     await p.locator('.sample-actions button').last().tap()
@@ -316,9 +321,17 @@ async function editing() {
   await p.waitForTimeout(350)
   check(
     'Browser Back protects edits',
-    (await p.locator('.decision').count()) > 0 || (await p.locator('.drawer textarea').count()) > 0,
+    (await p.locator('.decision').count()) === 1 && p.url() === app + '/pano',
     p.url(),
   )
+  await p.locator('.decision-actions button').first().click()
+  check(
+    'Keep draft on cancelled Back',
+    (await p.locator('.drawer textarea').inputValue()) === 'İlk düzenleme',
+  )
+  await p.goBack()
+  await click(p, 'Kaydetmeden çık')
+  await p.waitForURL(app + '/')
   await go(p, '/pano')
   await p.locator('.action').first().click()
   await p.locator('.drawer textarea').fill('Yeni açıklama')
@@ -330,12 +343,14 @@ async function editing() {
     await p.locator('.decision').count(),
   )
   await snap(p, 'decisions')
+  await click(p, 'Kaydetmeden çık')
   await go(p, '/pano')
   await p.locator('.core .sub').first().click()
   await p.locator('.action').first().click()
   await p.locator('.drawer textarea').fill('Kaydedilmedi')
   await p.locator('.drawer-foot .secondary').click()
   check('Cancel asks for dirty edit confirmation', (await p.locator('.decision').count()) > 0)
+  await click(p, 'Kaydetmeden çık')
   await go(p, '/pano')
   await p.locator('.cell').first().focus()
   const steps = await p.evaluate(() => {
@@ -385,7 +400,7 @@ async function localData() {
     const before = stats.errors.length
     await p.evaluate((value) => localStorage.setItem('mandala-v3', value), raw)
     await p.reload()
-    await p.waitForTimeout(350)
+    await btn(p, 'Kaydı indir').waitFor()
     const errors = stats.errors.splice(before)
     check(
       'Corrupt cache ' + raw + ' renders recovery',
@@ -395,6 +410,21 @@ async function localData() {
     check(
       'Corrupt cache ' + raw + ' retained for recovery',
       (await p.evaluate(() => localStorage.getItem('mandala-v3'))) === raw,
+    )
+    const download = p.waitForEvent('download')
+    await click(p, 'Kaydı indir')
+    check('Raw recovery download', (await readFile(await (await download).path(), 'utf8')) === raw)
+    await click(p, 'Kopyasını sakla ve yeniden başla')
+    await p.locator('.overview').waitFor()
+    check(
+      'Recovery copy kept',
+      await p.evaluate(
+        (raw) =>
+          Object.keys(localStorage).some(
+            (k) => k.startsWith('mandala-v3-recovery-') && localStorage.getItem(k) === raw,
+          ),
+        raw,
+      ),
     )
     await p.context().close()
   }
@@ -417,42 +447,11 @@ async function localData() {
   )
   await p.goto(app + '/')
   await click(p, 'Pano seçenekleri')
-  const upload = p.locator('.menu input[type=file]')
-  const send = (buffer) => upload.setInputFiles({ name: 'pano.json', mimeType: 'application/json', buffer })
-  await send(Buffer.alloc(5000001))
+  await p.locator('.drawer').waitFor()
   check(
-    '5MB upload boundary rejection',
-    (await p.locator('.drawer [role=alert]').innerText()).includes('5 MB'),
+    'Board management opens without obsolete upload control',
+    (await p.locator('.drawer input[type=file]').count()) === 0,
   )
-  const backup = structuredClone(initial.board)
-  backup.branches[0].actions[0].logs = ['2024-02-30']
-  await send(Buffer.from(JSON.stringify(backup)))
-  await p.locator('.drawer [role=alert]').filter({ hasText: 'Geçerli' }).waitFor()
-  check('Impossible date rejected', true)
-  const empty = structuredClone(initial.board)
-  for (const b of empty.branches) {
-    b.name = ''
-    for (const a of b.actions) {
-      a.name = ''
-      a.logs = []
-    }
-  }
-  await send(Buffer.from(JSON.stringify(empty)))
-  await p.waitForTimeout(300)
-  if (await btn(p, 'Geri yüklemeyi incele').isVisible()) {
-    await click(p, 'Geri yüklemeyi incele')
-    await p.locator('.step input[type=checkbox]').check()
-    check('Backup missing all branches and actions blocked', await btn(p, 'Panoyu oluştur').isDisabled())
-    await snap(p, 'empty-backup', true)
-    if (await btn(p, 'Panoyu oluştur').isEnabled()) {
-      await click(p, 'Panoyu oluştur')
-      await p.locator('.matrix').waitFor()
-      check(
-        'Restored board has named actions',
-        (await state(p)).board.branches.some((b) => b.actions.some((a) => a.name)),
-      )
-    }
-  } else check('Empty board prevented', true)
   await p.context().close()
 }
 async function auth() {
@@ -577,6 +576,7 @@ async function device() {
   await click(p, 'Pano araçları')
   await click(p, '9×9')
   await p.reload()
+  await p.locator('.matrix').waitFor()
   check('Manual view resets on reload with Automatic', (await count()) === 9)
   await click(p, 'Profil ve ayarlar')
   await click(p, 'Görünüm')

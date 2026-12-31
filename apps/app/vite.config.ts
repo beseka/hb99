@@ -39,7 +39,7 @@ export default defineConfig({
           fileName: 'sw.js',
           source: `
         const name='mandala-shell-'+${JSON.stringify(version)}
-        const shell=['/index.html','/mark.svg','/manifest.webmanifest','/ink-840.webp',...${JSON.stringify(files)}]
+        const shell=['/index.html','/mark.svg','/manifest.webmanifest','/ink-840.webp','/deniz.jpg',...${JSON.stringify(files)}]
         self.addEventListener('install',event=>{
           self.skipWaiting()
           event.waitUntil(caches.open(name).then(c=>c.addAll(shell)))

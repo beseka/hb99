@@ -2,6 +2,8 @@
   position: fixed;
   inset: auto auto 16px 16px;
   width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: white;
   color: #201f1b;
   z-index: 110;

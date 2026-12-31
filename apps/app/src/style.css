@@ -615,6 +615,8 @@ nav + .tools {
   .sample-page .board-title h1,
   .sample-page .board-title h2 {
     font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 .panel {
@@ -811,24 +813,33 @@ nav + .tools {
   border-top: 1px solid var(--line);
 }
 .checkbox {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin: -8px;
   border-radius: 50%;
-  width: 20px;
-  height: 20px;
   flex: none;
+}
+.checkbox::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
   border: 1.65px solid color-mix(in srgb, var(--muted) 55%, var(--surface));
   transition: all 0.2s;
 }
-.checkbox:not(:disabled):hover {
+.checkbox:not(:disabled):hover::before {
   border-color: var(--primary);
   background: var(--light);
 }
-.done .checkbox,
-.done .checkbox:hover {
+.done .checkbox::before,
+.done .checkbox:hover::before {
   background: var(--primary);
   border-color: var(--primary);
-  color: var(--on-accent);
 }
 .checkbox svg {
+  position: relative;
+  color: var(--on-accent);
   stroke-width: 3;
   width: 13px;
 }

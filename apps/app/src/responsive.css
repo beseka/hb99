@@ -181,7 +181,7 @@ details p {
 .picks button[aria-pressed='true'] {
   background: var(--light);
   border-color: var(--primary);
-  color: var(--primary);
+  color: color-mix(in srgb, var(--primary) 80%, var(--ink));
 }
 .picks svg {
   width: 16px;

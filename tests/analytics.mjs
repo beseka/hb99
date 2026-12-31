@@ -16,7 +16,7 @@ const env = {
   PUBLIC_SUPABASE_URL: api,
   VITE_SUPABASE_URL: api,
   PUBLIC_SUPABASE_ANON_KEY: 'test-only',
-  VITE_SUPABASE_ANON_KEY: 'test-only',
+  VITE_SUPABASE_ANON_KEY: 'sb_publishable_testonly',
   PUBLIC_ANALYTICS_DOMAIN: 'mandala.test',
   VITE_ANALYTICS_DOMAIN: 'mandala.test',
   VITE_ANALYTICS: 'true',

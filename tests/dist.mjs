@@ -61,6 +61,7 @@ try {
   } else {
     await page.locator('.matrix').waitFor()
     await page.reload()
+    await page.locator('.matrix').waitFor()
     assert.equal(await page.locator('.cell').count(), 81)
   }
   assert.deepEqual(errors, [])

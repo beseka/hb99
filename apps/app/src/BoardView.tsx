@@ -1,5 +1,5 @@
 import { Confirmation } from './Confirmation'
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -70,10 +70,28 @@ export function BoardView({
   editing?: Cell
   onUseTemplate?: () => void
 }) {
-  const [view, switchView] = useState(() => {
-    const mode = preferences().view
-    return mode === 'Otomatik' ? (matchMedia('(max-width: 760px)').matches ? '3×3' : '9×9') : mode
-  })
+  const [viewMode, switchView] = useState(() => preferences().view)
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 760px)').matches)
+  useEffect(() => {
+    if (viewMode !== 'Otomatik') return
+    const media = matchMedia('(max-width: 760px)')
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [viewMode])
+  const view = viewMode === 'Otomatik' ? (narrow ? '3×3' : '9×9') : viewMode
+  const matrix = useRef<HTMLDivElement>(null)
+  const zoomedFrom = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    const index = zoomedFrom.current
+    if (index === undefined) return
+    if (focus === index) matrix.current?.querySelector<HTMLButtonElement>('.sub')?.focus()
+    else if (focus === undefined) {
+      matrix.current?.querySelectorAll<HTMLButtonElement>('.core .sub')[index]?.focus()
+      zoomedFrom.current = undefined
+    }
+  }, [focus])
   const compact = view === '3×3' && focus === undefined
   const branch = focus === undefined ? null : board.branches[focus]
   const ratio = branch ? branchRatio(branch, board) : boardRatio(board)
@@ -174,6 +192,7 @@ export function BoardView({
       </div>
       <div className="canvas-wrap">
         <div
+          ref={matrix}
           className={'matrix' + (branch || compact ? ' focused' : '')}
           onKeyDown={(e) => {
             const side = compact || branch ? 3 : 9
@@ -247,6 +266,7 @@ export function BoardView({
                     }
                     onClick={() => {
                       if (sub && !branch && active(board.branches[b])) {
+                        zoomedFrom.current = b
                         setFocus(b)
                         return
                       }
@@ -376,6 +396,7 @@ function unit(action: Action) {
   return ['once', 'count'].includes(action.mode) ? 'tekrar' : 'gün'
 }
 export function CellEditor({
+  guardHistory,
   navigate,
   board,
   cell,
@@ -384,6 +405,7 @@ export function CellEditor({
   close,
   save,
 }: {
+  guardHistory: React.RefObject<(() => void) | null>
   board: Board
   cell: Cell
   today: string
@@ -400,13 +422,38 @@ export function CellEditor({
   })
   const [original] = useState(() => JSON.stringify(draft))
   const dirty = original !== JSON.stringify(draft)
-  const [leaving, leave] = useState<{ target?: Cell }>()
+  type Decision = { kind: 'clear' } | { kind: 'leave'; target?: Cell; back?: boolean }
+  const [decision, decide] = useState<Decision>()
+  const submitting = useRef(false)
+  function commit() {
+    submitting.current = true
+    save(draft)
+  }
+  useLayoutEffect(() => {
+    if (!dirty) return
+    const url = location.href
+    const state = history.state
+    guardHistory.current = () => {
+      // Restore the editor's route before the workspace can unmount the draft.
+      history.pushState(state, '', url)
+      decide({ kind: 'leave', back: true })
+    }
+    function guardUnload(event: BeforeUnloadEvent) {
+      if (submitting.current) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', guardUnload)
+    return () => {
+      guardHistory.current = null
+      window.removeEventListener('beforeunload', guardUnload)
+    }
+  }, [dirty, guardHistory])
   function transition(target?: Cell) {
-    if (dirty) leave({ target })
+    if (dirty) decide({ kind: 'leave', target })
     else if (target) navigate(target)
     else close()
   }
-  const [deleting, ask] = useState(false)
   const refresh = () => set({ ...draft })
   const value = getCell(draft, cell)
   const goal = cell.b === undefined
@@ -420,7 +467,7 @@ export function CellEditor({
   function clear() {
     if (action) Object.assign(action, emptyAction(today))
     else Object.assign(value, item())
-    save(draft)
+    commit()
   }
   const heading = goal ? 'Ana hedef' : action ? 'Eylem' : 'Alt hedef'
   return (
@@ -430,29 +477,38 @@ export function CellEditor({
       footer={
         <>
           {!goal && label(getCell(board, cell)) && (
-            <button className="icon danger" aria-label="Kareyi temizle" onClick={() => ask(!deleting)}>
+            <button
+              className="icon danger"
+              aria-label="Kareyi temizle"
+              onClick={() => decide(decision?.kind === 'clear' ? undefined : { kind: 'clear' })}
+            >
               <Trash2 />
             </button>
           )}
-          <button className="secondary" onClick={close}>
+          <button className="secondary" onClick={() => transition()}>
             Vazgeç
           </button>
-          <button className="primary" disabled={invalid || affected > 0} onClick={() => save(draft)}>
+          <button className="primary" disabled={invalid || affected > 0} onClick={commit}>
             Kaydet
           </button>
         </>
       }
     >
-      {leaving && (
+      {decision?.kind === 'leave' && (
         <Confirmation
+          key="leave"
           title="Değişiklikler kaydedilmedi"
           description="Çıkarsan bu karede yaptığın düzenlemeler ve takvim işaretleri kaybolacak."
           action="Kaydetmeden çık"
-          onCancel={() => leave(undefined)}
-          onConfirm={() => (leaving.target ? navigate(leaving.target) : close())}
+          onCancel={() => decide(undefined)}
+          onConfirm={() => {
+            if (decision.target) navigate(decision.target)
+            else close()
+            if (decision.back) history.back()
+          }}
         />
       )}
-      {deleting && (
+      {decision?.kind === 'clear' && (
         <Confirmation
           title={action ? 'Eylem silinsin mi?' : 'Alt hedef temizlensin mi?'}
           description={
@@ -461,7 +517,7 @@ export function CellEditor({
               : 'Alt hedefin adı ve notu silinecek. Bağlı eylemler korunacak.'
           }
           action={action ? 'Eylemi sil' : 'Alt hedefi temizle'}
-          onCancel={() => ask(false)}
+          onCancel={() => decide(undefined)}
           onConfirm={clear}
         />
       )}
@@ -476,7 +532,7 @@ export function CellEditor({
           className="secondary mark-today"
           onClick={() => {
             toggle(action, draft, today, today)
-            save(draft)
+            commit()
           }}
         >
           <CalendarCheck2 />
@@ -584,9 +640,7 @@ export function CellEditor({
             refresh()
           }}
         />
-        {value.note.length >= 1800 && (
-          <small aria-live="polite">{value.note.length} / 2000 karakter</small>
-        )}
+        {value.note.length >= 1800 && <small aria-live="polite">{value.note.length} / 2000 karakter</small>}
       </label>
     </Drawer>
   )
