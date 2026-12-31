@@ -576,13 +576,17 @@ export function CellEditor({
         Notlar
         <textarea
           rows={3}
+          maxLength={2000}
           value={value.note}
           placeholder="Kısa bir not ekle…"
           onChange={(e) => {
-            value.note = e.target.value
+            value.note = e.target.value.slice(0, 2000)
             refresh()
           }}
         />
+        {value.note.length >= 1800 && (
+          <small aria-live="polite">{value.note.length} / 2000 karakter</small>
+        )}
       </label>
     </Drawer>
   )

@@ -88,21 +88,25 @@ type Route = keyof typeof accountPages
 export function Password({
   label = 'Şifre',
   creating = false,
+  autoComplete,
   value,
   onChange,
 }: {
   creating?: boolean
   label?: string
+  autoComplete?: 'current-password' | 'new-password'
   value?: string
   onChange?: (v: string) => void
 }) {
   const [visible, set] = useState(false)
+  const resolvedAutoComplete =
+    autoComplete ?? (creating || label.startsWith('Yeni') ? 'new-password' : 'current-password')
   return (
     <div className="pass">
       <label>
         {label}
         <input
-          autoComplete={creating || label !== 'Şifre' ? 'new-password' : 'current-password'}
+          autoComplete={resolvedAutoComplete}
           type={visible ? 'text' : 'password'}
           placeholder="••••••••"
           value={value}
@@ -548,6 +552,7 @@ export function AccountPanel({
   const [newEmail, setNewEmail] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
+  const [emailStep, setEmailStep] = useState<'idle' | 'new_code' | 'old_code'>('idle')
 
   // Reminders state
   const [dailyEnabled, setDailyEnabled] = useState(reminders?.daily_enabled ?? true)
@@ -571,6 +576,7 @@ export function AccountPanel({
     setNotice('')
     allow(false)
     setCodeSent(false)
+    setEmailStep('idle')
     setOtpCode('')
     setCurrentPassword('')
     setNewPassword('')
@@ -640,26 +646,82 @@ export function AccountPanel({
         if (updErr) setError(localizeAuthError(updErr.message))
         else setNotice('Şifren güncellendi.')
       } else if (page === 'email') {
-        if (!codeSent) {
-          const { error: updErr } = await supabase.auth.updateUser({ email: newEmail.trim() })
+        const targetEmail = newEmail.trim()
+        if (emailStep === 'idle') {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+            setError('Geçerli bir e-posta adresi yaz.')
+            return
+          }
+          const { error: updErr } = await supabase.auth.updateUser({ email: targetEmail })
           if (updErr) setError(localizeAuthError(updErr.message))
           else {
-            setCodeSent(true)
+            setEmailStep('new_code')
+            setOtpCode('')
             setNotice('Yeni e-posta adresine doğrulama kodu gönderildi.')
           }
-        } else {
+        } else if (emailStep === 'new_code') {
+          if (!/^\d{6}$/.test(otpCode.trim())) {
+            setError('6 haneli doğrulama kodunu yaz.')
+            return
+          }
           const { error: verErr } = await supabase.auth.verifyOtp({
-            email: newEmail.trim(),
+            email: targetEmail,
             token: otpCode.trim(),
             type: 'email_change',
           })
-          if (verErr) setError(localizeAuthError(verErr.message))
-          else setNotice('E-posta adresin güncellendi.')
+          if (verErr) {
+            setError(localizeAuthError(verErr.message))
+            return
+          }
+          const { data: fresh } = await supabase.auth.getUser()
+          if (fresh.user?.email?.toLowerCase() === targetEmail.toLowerCase()) {
+            setEmailStep('idle')
+            setOtpCode('')
+            setNotice('E-posta adresin güncellendi.')
+          } else {
+            setEmailStep('old_code')
+            setOtpCode('')
+            setNotice(
+              'Yeni adres doğrulandı. Değişikliği tamamlamak için mevcut e-posta adresine (' +
+                (user.email ?? '') +
+                ') gelen 6 haneli kodu gir.',
+            )
+          }
+        } else {
+          if (!/^\d{6}$/.test(otpCode.trim())) {
+            setError('Mevcut e-posta adresine gelen 6 haneli kodu yaz.')
+            return
+          }
+          if (!user.email) {
+            setError('Mevcut e-posta adresi okunamadı.')
+            return
+          }
+          const { error: verErr } = await supabase.auth.verifyOtp({
+            email: user.email,
+            token: otpCode.trim(),
+            type: 'email_change',
+          })
+          if (verErr) {
+            setError(localizeAuthError(verErr.message))
+            return
+          }
+          const { data: fresh } = await supabase.auth.getUser()
+          if (fresh.user?.email?.toLowerCase() === targetEmail.toLowerCase()) {
+            setEmailStep('idle')
+            setOtpCode('')
+            setNotice('E-posta adresin güncellendi.')
+          } else {
+            setError('E-posta değişikliği tamamlanamadı. Lütfen kodu kontrol edip tekrar dene.')
+          }
         }
       } else if (page === 'reminders') {
+        if (dailyEnabled && !/^\d{2}:\d{2}$/.test(dailyTime.trim())) {
+          setError('Günlük hatırlatma için geçerli bir saat seç.')
+          return
+        }
         const next: ReminderSettings = {
           daily_enabled: dailyEnabled,
-          daily_time: dailyTime,
+          daily_time: dailyTime.trim() || '09:00',
           weekly_summary: weeklySummary,
         }
         await saveReminderSettings(user.id, next)
@@ -741,9 +803,11 @@ export function AccountPanel({
                     : page === 'sessions'
                       ? 'Diğer oturumları kapat'
                       : page === 'email'
-                        ? codeSent
-                          ? 'Adresi doğrula'
-                          : 'Doğrulama kodu gönder'
+                        ? emailStep === 'old_code'
+                          ? 'Değişikliği tamamla'
+                          : emailStep === 'new_code'
+                            ? 'Adresi doğrula'
+                            : 'Doğrulama kodu gönder'
                         : 'Değişiklikleri kaydet'}
             </button>
           )}
@@ -803,17 +867,23 @@ export function AccountPanel({
 
       {page === 'email' && (
         <>
-          <p>Yeni adresini doğruladıktan sonra bu adresle giriş yapabilirsin.</p>
-          <Email label="Yeni e-posta adresi" value={newEmail} onChange={setNewEmail} />
-          {codeSent && (
+          <p>
+            {emailStep === 'old_code'
+              ? 'Güvenlik için mevcut e-posta adresine (' + (user?.email ?? '') + ') gönderilen 6 haneli kodu gir.'
+              : 'Yeni adresini doğruladıktan sonra bu adresle giriş yapabilirsin.'}
+          </p>
+          {emailStep !== 'old_code' && (
+            <Email label="Yeni e-posta adresi" value={newEmail} onChange={setNewEmail} />
+          )}
+          {emailStep !== 'idle' && (
             <label>
-              Doğrulama kodu
+              {emailStep === 'old_code' ? 'Mevcut e-posta doğrulama kodu' : 'Yeni e-posta doğrulama kodu'}
               <input
                 inputMode="numeric"
                 maxLength={6}
                 placeholder="000000"
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               />
             </label>
           )}

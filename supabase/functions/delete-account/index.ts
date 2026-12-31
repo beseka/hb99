@@ -1,6 +1,31 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
 
+async function listAllUserFiles(
+  adminClient: ReturnType<typeof createClient>,
+  prefix: string,
+): Promise<string[]> {
+  const paths: string[] = []
+  const queue = [prefix]
+  while (queue.length > 0) {
+    const dir = queue.shift()!
+    for (let offset = 0; ; offset += 100) {
+      const { data: items, error } = await adminClient.storage
+        .from('avatars')
+        .list(dir, { limit: 100, offset })
+      if (error || !items || items.length === 0) break
+      for (const item of items) {
+        const full = `${dir}/${item.name}`
+        // Folders in Supabase Storage have id === null
+        if (item.id === null) queue.push(full)
+        else paths.push(full)
+      }
+      if (items.length < 100) break
+    }
+  }
+  return paths
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -75,16 +100,27 @@ Deno.serve(async (req) => {
     auth: { autoRefreshToken: false, persistSession: false },
   })
 
-  // Clean up user's avatar files from Storage before deleting the user
-  const { data: avatarFiles } = await adminClient.storage.from('avatars').list(user.id)
-  if (avatarFiles && avatarFiles.length > 0) {
-    const paths = avatarFiles.map((f) => `${user.id}/${f.name}`)
-    await adminClient.storage.from('avatars').remove(paths)
+  // Recursively clean up all of the user's avatar files from Storage before deleting the user
+  const paths = await listAllUserFiles(adminClient, user.id)
+  if (paths.length > 0) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: removeError } = await adminClient.storage
+        .from('avatars')
+        .remove(paths.slice(i, i + 100))
+      if (removeError) {
+        return jsonResponse({ error: 'storage_cleanup_failed', detail: removeError.message }, 500)
+      }
+    }
   }
 
   // Delete auth user -> cascades profiles, user_plans, boards, branches, actions, logs, reminders
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id)
   if (deleteError) {
+    // Handle concurrent duplicate delete-account requests idempotently instead of returning 500
+    const status = (deleteError as { status?: number }).status
+    if (status === 404 || /user not found/i.test(deleteError.message)) {
+      return jsonResponse({ deleted: true })
+    }
     return jsonResponse({ error: 'delete_failed', detail: deleteError.message }, 500)
   }
 

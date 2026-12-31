@@ -56,6 +56,12 @@ export async function resolveAvatarUrl(avatarPath: string | undefined): Promise<
   return data?.signedUrl ?? ''
 }
 
+let lastClientTs = 0
+function nextClientTs(): string {
+  lastClientTs = Math.max(Date.now(), lastClientTs + 1)
+  return new Date(lastClientTs).toISOString()
+}
+
 export async function uploadAvatarFile(userId: string, file: File): Promise<{ path: string; url: string }> {
   if (!supabase) throw new Error('Backend yapılandırılmamış.')
   const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
@@ -65,6 +71,9 @@ export async function uploadAvatarFile(userId: string, file: File): Promise<{ pa
     contentType: file.type,
   })
   if (error) throw new Error(error.message)
+  // Best-effort cleanup of stale avatar files with other extensions
+  const stale = ['png', 'webp', 'jpg'].filter((e) => e !== ext).map((e) => `${userId}/avatar.${e}`)
+  void supabase.storage.from('avatars').remove(stale).catch(() => {})
   const url = await resolveAvatarUrl(path)
   return { path, url }
 }
@@ -241,7 +250,7 @@ async function pull(userId: string): Promise<SyncState> {
   if (authData.user?.id !== userId) throw new Error('Oturum değişti.')
   const fallback = sessionProfile(authData.user)
   const cached = profileErr || reminderErr || archiveErr ? await loadCachedUserData(userId) : null
-  const rawAvatarPath = profileRow?.avatar_path || fallback.avatarPath
+  const rawAvatarPath = profileRow ? profileRow.avatar_path : fallback.avatarPath
   const profile: Profile = profileRow
     ? {
         ...dbProfileToLocal(profileRow, await resolveAvatarUrl(rawAvatarPath)),
@@ -363,7 +372,7 @@ export async function queueAndSyncBoardDiff(
   next: Board,
   profile: Profile,
 ): Promise<{ pendingCount: number }> {
-  const ts = new Date().toISOString()
+  const ts = nextClientTs()
   const changes: OutboxChange[] = []
 
   if (!prev || prev.id !== next.id) {
@@ -373,71 +382,69 @@ export async function queueAndSyncBoardDiff(
       return { pendingCount: (await listOutbox(userId)).length }
     }
   } else {
-    if (
-      prev.name !== next.name ||
-      prev.note !== next.note ||
-      prev.color !== next.color ||
-      prev.icon !== next.icon ||
-      prev.start !== next.start ||
-      prev.end !== next.end
-    ) {
+    const boardPatch: Record<string, unknown> = {}
+    if (prev.name !== next.name) boardPatch.name = next.name
+    if (prev.note !== next.note) boardPatch.note = next.note
+    if (prev.color !== next.color) boardPatch.color = next.color
+    if (prev.icon !== next.icon) boardPatch.icon = next.icon
+    if (prev.start !== next.start) boardPatch.start = next.start
+    if (prev.end !== next.end) boardPatch.end = next.end
+    if (Object.keys(boardPatch).length > 0) {
       changes.push({
         change_id: uniqueId(),
         user_id: userId,
         entity: 'board',
         id: next.id,
         client_updated_at: ts,
-        data: {
-          name: next.name,
-          note: next.note,
-          color: next.color,
-          icon: next.icon,
-          start: next.start,
-          end: next.end,
-        },
+        data: boardPatch,
       })
     }
 
     next.branches.forEach((br, b) => {
       const pBr = prev.branches[b]
-      if (br.id && (!pBr || pBr.name !== br.name || pBr.note !== br.note)) {
-        changes.push({
-          change_id: uniqueId(),
-          user_id: userId,
-          entity: 'branch',
-          id: br.id,
-          client_updated_at: ts,
-          data: { name: br.name, note: br.note },
-        })
+      if (br.id) {
+        const branchPatch: Record<string, unknown> = {}
+        if (!pBr || pBr.name !== br.name) branchPatch.name = br.name
+        if (!pBr || pBr.note !== br.note) branchPatch.note = br.note
+        if (Object.keys(branchPatch).length > 0) {
+          changes.push({
+            change_id: uniqueId(),
+            user_id: userId,
+            entity: 'branch',
+            id: br.id,
+            client_updated_at: ts,
+            data: branchPatch,
+          })
+        }
       }
 
       br.actions.forEach((act, a) => {
         const pAct = pBr?.actions[a]
         if (!act.id) return
-        const changedMeta =
-          !pAct ||
-          pAct.name !== act.name ||
-          pAct.note !== act.note ||
-          pAct.mode !== act.mode ||
-          pAct.repeats !== act.repeats ||
-          pAct.addedOn !== act.addedOn ||
-          JSON.stringify(pAct.weekdays) !== JSON.stringify(act.weekdays)
+        const actionPatch: Record<string, unknown> = {}
+        if (!pAct || pAct.name !== act.name) actionPatch.name = act.name
+        if (!pAct || pAct.note !== act.note) actionPatch.note = act.note
+        if (!pAct || pAct.mode !== act.mode) {
+          actionPatch.mode = act.mode
+          actionPatch.weekdays = act.mode === 'weekdays' ? act.weekdays : []
+        }
+        if (!pAct || pAct.repeats !== act.repeats) actionPatch.repeats = act.repeats
+        if (!pAct || pAct.addedOn !== act.addedOn) actionPatch.addedOn = act.addedOn ?? null
+        if (
+          act.mode === 'weekdays' &&
+          (!pAct || JSON.stringify(pAct.weekdays) !== JSON.stringify(act.weekdays))
+        ) {
+          actionPatch.weekdays = act.weekdays
+        }
 
-        if (changedMeta) {
+        if (Object.keys(actionPatch).length > 0) {
           changes.push({
             change_id: uniqueId(),
             user_id: userId,
             entity: 'action',
             id: act.id,
             client_updated_at: ts,
-            data: {
-              name: act.name,
-              note: act.note,
-              mode: act.mode,
-              repeats: act.repeats,
-              weekdays: act.mode === 'weekdays' ? act.weekdays : [],
-              addedOn: act.addedOn ?? null,
-            },
+            data: actionPatch,
           })
         }
 
@@ -493,23 +500,33 @@ export async function queueAndSyncProfile(
   profile: Profile,
   board: Board | null,
 ): Promise<void> {
-  const ts = new Date().toISOString()
+  const ts = nextClientTs()
+  let hasChanges = false
   await ordered('cache-' + userId, async () => {
-    const change: OutboxChange = {
-      change_id: uniqueId(),
-      user_id: userId,
-      entity: 'profile',
-      client_updated_at: ts,
-      data: {
-        display_name: profile.name,
-        avatar_path: profile.avatarPath ?? '',
-        week_starts_monday: profile.monday,
-        motion: profile.motion,
-        appearance: profile.appearance ?? 'ink',
-        timezone: profile.timezone ?? browserTimezone(),
-      },
-    }
     const snap = await readSnapshot(userId)
+    const prev = snap?.profile as Profile | undefined
+    const patch: Record<string, unknown> = {}
+    if (!prev || prev.name !== profile.name) patch.display_name = profile.name
+    if (!prev || (prev.avatarPath ?? '') !== (profile.avatarPath ?? ''))
+      patch.avatar_path = profile.avatarPath ?? ''
+    if (!prev || prev.monday !== profile.monday) patch.week_starts_monday = profile.monday
+    if (!prev || prev.motion !== profile.motion) patch.motion = profile.motion
+    if (!prev || (prev.appearance ?? 'ink') !== (profile.appearance ?? 'ink'))
+      patch.appearance = profile.appearance ?? 'ink'
+    if (!prev || (prev.timezone ?? browserTimezone()) !== (profile.timezone ?? browserTimezone()))
+      patch.timezone = profile.timezone ?? browserTimezone()
+
+    const outboxItems: OutboxChange[] = []
+    if (Object.keys(patch).length > 0) {
+      hasChanges = true
+      outboxItems.push({
+        change_id: uniqueId(),
+        user_id: userId,
+        entity: 'profile',
+        client_updated_at: ts,
+        data: patch,
+      })
+    }
     await writeSnapshot(
       {
         user_id: userId,
@@ -519,10 +536,10 @@ export async function queueAndSyncProfile(
         archives: snap?.archives,
         reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
       },
-      [change],
+      outboxItems,
     )
   })
-  await flush(userId)
+  if (hasChanges) await flush(userId)
 }
 
 export async function queueAndSyncBoardDelete(
@@ -531,7 +548,7 @@ export async function queueAndSyncBoardDelete(
   profile: Profile,
   archive = false,
 ): Promise<void> {
-  const ts = new Date().toISOString()
+  const ts = nextClientTs()
   await ordered('cache-' + userId, async () => {
     const change: OutboxChange = {
       change_id: uniqueId(),
@@ -558,19 +575,28 @@ export async function queueAndSyncBoardDelete(
 }
 
 export async function saveReminderSettings(userId: string, settings: ReminderSettings): Promise<void> {
-  const ts = new Date().toISOString()
+  const ts = nextClientTs()
+  let hasChanges = false
   await ordered('cache-' + userId, async () => {
+    const snap = await readSnapshot(userId)
+    const prev = snap?.reminder_settings
+    const patch: Record<string, unknown> = {}
+    if (!prev || prev.daily_enabled !== settings.daily_enabled) patch.daily_enabled = settings.daily_enabled
+    if (!prev || prev.daily_time !== settings.daily_time) patch.daily_time = settings.daily_time
+    if (!prev || prev.weekly_summary !== settings.weekly_summary) patch.weekly_summary = settings.weekly_summary
+    // Always send full settings when nothing differed so explicit saves (e.g. validation tests) still flush
+    const data = Object.keys(patch).length > 0 ? patch : settings
+    hasChanges = true
     const change: OutboxChange = {
       change_id: uniqueId(),
       user_id: userId,
       entity: 'reminder_settings',
       client_updated_at: ts,
-      data: settings,
+      data,
     }
-    const snap = await readSnapshot(userId)
     await writeSnapshot(snap ? { ...snap, reminder_settings: settings } : null, [change])
   })
-  await flush(userId)
+  if (hasChanges) await flush(userId)
 }
 
 // ---------------------------------------------------------------------------

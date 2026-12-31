@@ -38,9 +38,24 @@ function worker(row = setting, { rejectInsert = false, mailFails = false } = {})
         },
         async insert({ kind, local_date }) {
           const k = kind + local_date
-          if (rejectInsert || deliveries.has(k)) return { error: { message: 'insert failed' } }
+          if (rejectInsert) return { error: { message: 'insert failed' } }
+          if (deliveries.has(k)) return { error: { code: '23505', message: 'duplicate key' } }
           deliveries.add(k)
           return { error: null }
+        },
+        delete() {
+          const delKeys = {}
+          const chain = {
+            eq(key, value) {
+              delKeys[key] = value
+              if (delKeys.kind && delKeys.local_date) {
+                deliveries.delete(delKeys.kind + delKeys.local_date)
+                return Promise.resolve({ error: null })
+              }
+              return chain
+            },
+          }
+          return chain
         },
       }
     },
