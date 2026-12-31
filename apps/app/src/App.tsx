@@ -18,7 +18,6 @@ import {
   CircleHelp,
   Contrast,
   Search,
-  Download,
   PencilLine,
   Trash2,
   X,
@@ -47,22 +46,21 @@ import {
   type Data,
   type Profile,
   type Task,
-  type Appearance,
 } from './model'
 import { themes } from '@mandala/content'
 import { disableSystemTheme, preferences } from './Preferences'
 import { usePlanner } from './planner'
-import { Backup } from './Backup'
-import { discardDraft } from './Setup'
+import { Archives } from './Archives'
 import { seed } from './templates'
 import { FirstBoard, SamplePreview } from './FirstBoard'
 import { Drawer, Mini, Progress, TaskRows, Activity } from './ui'
 import { BoardView, CellEditor } from './BoardView'
 import { Today, Analytics, Settings, Avatar, ThemePicker, Empty } from './Pages'
-import Setup from './Setup'
-import { download, downloadEvent } from './download'
-import { consumePendingIntent, useAuth } from './auth/AuthContext'
+import Setup, { discardDraft, isDraft, readDraft } from './Setup'
+import { downloadEvent } from './download'
+import { claimPendingIntent, consumePendingIntent, useAuth } from './auth/AuthContext'
 import {
+  ActiveBoardChanged,
   createBoardRemote,
   findImportableLocalBoard,
   loadCachedUserData,
@@ -72,6 +70,7 @@ import {
   queueAndSyncProfile,
   sessionProfile,
   syncWithServer,
+  SyncConflict,
   uploadAvatarFile,
   type ReminderSettings,
 } from './data/sync'
@@ -152,6 +151,7 @@ function Workspace() {
   const [pendingDraft, setPendingDraft] = useState<Board | null>(null)
   const [reviewingDraft, setReviewingDraft] = useState(false)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [reminders, setReminders] = useState<ReminderSettings>({
     daily_enabled: true,
     daily_time: '09:00',
@@ -293,6 +293,7 @@ function Workspace() {
   useEffect(() => {
     if (!hasBackend || !uid) return
     let cancelled = false
+    const claimed = claimPendingIntent(uid)
     let hasCachedBoard = false
     setAccountState('loading')
     ;(async () => {
@@ -304,6 +305,7 @@ function Workspace() {
       }
 
       if (cancelled) return
+      if (claimed && !navigator.onLine) throw new Error('Pano kontrolü için internet bağlantısı gerekli.')
       const fresh = await syncWithServer(uid)
       if (cancelled) return
       if (!fresh) throw new Error('Pano bilgisi alınamadı.')
@@ -313,55 +315,60 @@ function Workspace() {
       set(currentData)
       setReminders(fresh.reminderSettings)
       if (fresh.incomplete) notify('Bazı hesap bilgileri yüklenemedi. Lütfen tekrar dene.', 'error')
-      else if (fresh.rejectedReasons.length > 0)
-        notify('Bazı çevrimdışı değişiklikler sunucu kuralına uymadığı için uygulanamadı.', 'error')
+      else if (fresh.rejectedReasons.length > 0) notify(conflictMessage(fresh.rejectedReasons), 'error')
 
       // Replay any pending guest action stored before login / Google redirect
-      const intent = consumePendingIntent()
-      if (!intent) {
-        try {
-          const pending = JSON.parse(localStorage.getItem(draftKey + '-restore') || 'null')
-          if (pending?.draft?.branches?.length === 8) setPendingDraft(pending.draft)
-        } catch {
-          /* keep the current board available */
+      const intent = consumePendingIntent(uid)
+      const restoreKey = draftKey + '-restore'
+      const savedDraft = readDraft(restoreKey)?.draft
+      if (savedDraft?.id && savedDraft.id === currentData.board?.id) discardDraft(restoreKey)
+      else if (savedDraft) setPendingDraft(savedDraft)
+      if (intent?.kind === 'create_board' || intent?.kind === 'save_board') {
+        if (!isDraft(intent.board)) {
+          notify('Bekleyen taslak okunamadı. Panon korunuyor.', 'error')
+          return
         }
-      }
-      if (serverHasBoard && (intent?.kind === 'create_board' || intent?.kind === 'save_board')) {
+        const guestId = intent.board.id
+        const removeSubmittedDraft = () => {
+          if (readDraft('mandala-draft-guest')?.draft.id === guestId) discardDraft('mandala-draft-guest')
+        }
+        if (guestId === currentData.board?.id) {
+          removeSubmittedDraft()
+          go(1)
+          return
+        }
         try {
           localStorage.setItem(
-            draftKey + '-restore',
+            restoreKey,
             JSON.stringify({ draft: intent.board, step: 5, template: -1, a: 0, b: 0 }),
           )
-          discardDraft('mandala-draft-guest')
+          removeSubmittedDraft()
         } catch {
           /* keep the guest copy */
         }
-        setPendingDraft(intent.board as Board)
-        go(1)
-        notify('Hesabında zaten bir pano var. Yeni planın taslak olarak bekliyor.', 'info')
-        return
+        if (serverHasBoard) {
+          setPendingDraft(intent.board)
+          go(1)
+          notify('Hesabında zaten bir pano var. Yeni planın taslak olarak bekliyor.', 'info')
+          return
+        }
       }
       if (intent) {
         try {
           if (intent.kind === 'create_board' || intent.kind === 'save_board') {
             const created = await createBoardRemote(uid, intent.board as Board, false)
             if (cancelled) return
-            let theme: Appearance | undefined
-            try {
-              theme = themes.find((t) => t.id === sessionStorage.getItem('mandala-setup-theme'))?.id
-              sessionStorage.removeItem('mandala-setup-theme')
-            } catch {
-              /* Optional preference */
-            }
+            const theme =
+              intent.kind === 'create_board' ? themes.find((t) => t.id === intent.theme)?.id : undefined
+            discardDraft(restoreKey)
             const updated = theme ? { ...currentData.profile, appearance: theme } : currentData.profile
             if (theme && disableSystemTheme()) refreshDisplay(preferences())
             set({ ...currentData, profile: updated, board: created })
             if (theme)
               queueAndSyncProfile(uid, updated, created)
                 .then(() => fail(false))
-                .catch(() => fail(true))
+                .catch(saveFailed)
             setPendingDraft(null)
-            discardDraft('mandala-draft-guest')
             go(1)
             notify('Panon hesabına kaydedildi.')
           } else if (intent.kind === 'save_profile') {
@@ -374,16 +381,23 @@ function Workspace() {
             }
             set(currentData)
             notify('Ayarlar kaydedildi.')
-          } else if (intent.kind === 'delete_board') {
+          } else if (intent.kind === 'delete_board' && currentData.board?.id === intent.boardId) {
             await queueAndSyncBoardDelete(uid, intent.boardId, currentData.profile)
             currentData = { ...currentData, board: null }
             set(currentData)
             go(0)
             notify('Pano silindi.')
           }
-        } catch {
-          if (intent.kind === 'create_board') {
+        } catch (error) {
+          if (cancelled) return
+          if (intent.kind === 'create_board' || intent.kind === 'save_board') {
             setPendingDraft(intent.board as Board)
+            if (error instanceof ActiveBoardChanged) {
+              set({ ...currentData, board: error.current })
+              go(1)
+              notify('Aktif panon açıldı. Yeni planın taslak olarak bekliyor.', 'info')
+              return
+            }
             startReview()
           }
           notify('Bekleyen işlem tamamlanamadı. Lütfen tekrar dene.', 'error')
@@ -404,7 +418,7 @@ function Workspace() {
       })
       .catch(() => {
         if (cancelled) return
-        if (hasCachedBoard) {
+        if (hasCachedBoard && !claimed) {
           setAccountState('ready')
           notify('Bağlantı kurulamadı. Son kaydedilen panon gösteriliyor.', 'error')
         } else setAccountState('failed')
@@ -415,6 +429,57 @@ function Workspace() {
     }
   }, [hasBackend, uid, attempt])
 
+  const syncRun = useRef(0)
+
+  function conflictMessage(reasons: string[]) {
+    return reasons.includes('stale')
+      ? 'Çakışan değişiklikler için sunucudaki güncel kayıtlar gösteriliyor.'
+      : 'Bazı değişiklikler kabul edilmedi. Sunucudaki kayıtlar geri yüklendi.'
+  }
+
+  function saveFailed(reason: unknown) {
+    if (!(reason instanceof SyncConflict)) {
+      notify('')
+      fail(true)
+    }
+  }
+
+  async function resync(reasons: string[] = [], quiet = false, retryConflict = true) {
+    if (!uid || !navigator.onLine) {
+      notify('Eşitleme için internet bağlantısı gerekiyor.', 'error')
+      return
+    }
+    const initial = liveData.current
+    const run = ++syncRun.current
+    setSyncing(true)
+    try {
+      const fresh = await syncWithServer(uid)
+      if (run !== syncRun.current) return
+      if (!fresh) throw Error()
+      if (liveData.current !== initial || fresh.pendingCount) {
+        if (reasons.length || fresh.rejectedReasons.length) {
+          if (retryConflict) void resync([...reasons, ...fresh.rejectedReasons], quiet, false)
+          else fail(true)
+        } else if (fresh.pendingCount) notify('Yeni değişikliklerin eşitlenmesi bekleniyor.', 'info')
+        return
+      }
+      set(fresh.data)
+      setReminders(fresh.reminderSettings)
+      fail(false)
+      const conflicts = [...reasons, ...fresh.rejectedReasons]
+      if (fresh.incomplete) fail(true)
+      else if (conflicts.length) {
+        remember(null)
+        close()
+        notify(conflictMessage(conflicts), 'error')
+      } else if (!quiet) notify('Değişiklikler eşitlendi.')
+    } catch {
+      if (run === syncRun.current) fail(true)
+    } finally {
+      if (run === syncRun.current) setSyncing(false)
+    }
+  }
+
   // Auto-sync offline outbox when browser comes back online
   useEffect(() => {
     if (!hasBackend || !uid || accountState === 'loading') return
@@ -423,31 +488,24 @@ function Workspace() {
       window.addEventListener('online', reconnect)
       return () => window.removeEventListener('online', reconnect)
     }
-    let active = true
-    const onOnline = () =>
-      syncWithServer(uid)
-        .then((fresh) => {
-          if (active && fresh) {
-            set(fresh.data)
-            fail(false)
-            setReminders(fresh.reminderSettings)
-            notify(
-              fresh.rejectedReasons.length
-                ? 'Bazı değişiklikler sunucu tarafından kabul edilmedi.'
-                : 'Çevrimdışı değişiklikler eşitlendi.',
-              fresh.rejectedReasons.length ? 'error' : 'success',
-            )
-          }
-        })
-        .catch(() => {
-          if (active) fail(true)
-        })
-    window.addEventListener('online', onOnline)
-    return () => {
-      active = false
-      window.removeEventListener('online', onOnline)
+    const onOnline = () => void resync()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && !panel && !settingUp && !syncing)
+        void resync([], true)
     }
-  }, [hasBackend, uid, accountState])
+    document.addEventListener('visibilitychange', onVisible)
+    const onConflict = (event: Event) => {
+      const { userId, reasons } = (event as CustomEvent<{ userId: string; reasons: string[] }>).detail
+      if (uid === userId) void resync(reasons)
+    }
+    window.addEventListener('online', onOnline)
+    window.addEventListener('mandala-conflict', onConflict)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('mandala-conflict', onConflict)
+    }
+  }, [hasBackend, uid, accountState, panel, settingUp, syncing])
 
   // Persist to localStorage only when running without backend
   useEffect(() => {
@@ -459,6 +517,12 @@ function Workspace() {
       fail(true)
     }
   }, [data, hasBackend])
+
+  function saved(message: string) {
+    fail(false)
+    if (uid && !navigator.onLine) notify('Değişiklik eşitleme sırasında bekliyor.', 'info')
+    else notify(message)
+  }
 
   function saveBoard(b: Board, redo = false) {
     b.name = b.name.trim()
@@ -484,11 +548,11 @@ function Workspace() {
             fail(false)
             set((cur) => ({ ...cur, board: created }))
           })
-          .catch(() => fail(true))
+          .catch(saveFailed)
       } else {
         queueAndSyncBoardDiff(user.id, prevBoard, nextBoard, profile)
           .then(() => fail(false))
-          .catch(() => fail(true))
+          .catch(saveFailed)
       }
     }
   }
@@ -545,10 +609,10 @@ function Workspace() {
   }, [message])
 
   useEffect(() => {
-    if (!error) return
+    if (!error || uid) return
     const timer = setTimeout(() => fail(false), 8000)
     return () => clearTimeout(timer)
-  }, [error])
+  }, [error, uid])
 
   useEffect(() => {
     document.title = title + ' · Mandala'
@@ -603,6 +667,7 @@ function Workspace() {
       data-large={display.large}
       data-compact={display.compact}
       data-cover={display.cover}
+      data-offline={!online || undefined}
       data-theme={appearance}
     >
       <header>
@@ -679,7 +744,7 @@ function Workspace() {
       <main>
         {!online && hasBackend && (
           <p role="status" className="offline">
-            Çevrimdışısın. Eşitleme için bağlantını kontrol et.
+            Çevrimdışısın. Bağlantı geri geldiğinde bekleyen değişiklikler eşitlenecek.
           </p>
         )}
         <div
@@ -689,12 +754,9 @@ function Workspace() {
           {ready && pendingDraft && !settingUp && (
             <div className="panel review">
               <h2>Bekleyen plan · {pendingDraft.name}</h2>
-              <p>Mevcut panon korunuyor. Yeni planını inceleyebilir veya indirebilirsin.</p>
+              <p>Mevcut panon korunuyor. Yeni planını inceleyebilirsin.</p>
               <button className="secondary" onClick={startReview}>
                 Planı incele
-              </button>
-              <button className="text" onClick={() => download(JSON.stringify(pendingDraft))}>
-                Planı indir
               </button>
               {ask === 'pending' ? (
                 <Confirmation
@@ -766,38 +828,30 @@ function Workspace() {
               }}
               close={() => {
                 if (reviewingDraft && pendingDraft) {
-                  try {
-                    const saved = JSON.parse(localStorage.getItem(draftKey + '-restore') || 'null')
-                    if (saved?.draft) setPendingDraft(saved.draft)
-                  } catch {
-                    /* Keep original */
-                  }
+                  const saved = readDraft(draftKey + '-restore')
+                  if (saved) setPendingDraft(saved.draft)
                 }
                 setReviewingDraft(false)
                 go(0)
               }}
               create={async (b) => {
                 if (hasBackend && !user) {
-                  if (chosenTheme)
-                    try {
-                      sessionStorage.setItem('mandala-setup-theme', chosenTheme)
-                    } catch {
-                      /* Optional preference */
-                    }
                   goToLogin(
                     'Panonu kaydetmek için ücretsiz hesap oluştur. Zaten bir hesabın varsa giriş yap.',
                     {
                       kind: 'create_board',
                       board: b,
+                      theme: chosenTheme,
                     },
                   )
                   return
                 }
                 if (hasBackend && user) {
-                  if (saving) return
+                  if (saving || savingRef.current) return
+                  savingRef.current = true
                   setSaving(true)
                   try {
-                    const created = await createBoardRemote(user.id, b, Boolean(personal))
+                    const created = await createBoardRemote(user.id, b, personal ? board.id : false)
                     discardDraft(reviewingDraft && pendingDraft ? draftKey + '-restore' : draftKey)
                     if (reviewingDraft) setPendingDraft(null)
                     setReviewingDraft(false)
@@ -809,12 +863,29 @@ function Workspace() {
                     if (chosenTheme)
                       queueAndSyncProfile(user.id, updated, created)
                         .then(() => fail(false))
-                        .catch(() => fail(true))
+                        .catch(saveFailed)
                     go(1)
                     notify('Panon hazır. Düzenlemek için bir kare seç.')
-                  } catch {
+                  } catch (error) {
+                    if (error instanceof ActiveBoardChanged) {
+                      set({ ...data, board: error.current })
+                      setPendingDraft(b)
+                      try {
+                        localStorage.setItem(
+                          draftKey + '-restore',
+                          JSON.stringify({ draft: b, step: 5, template: -1, a: 0, b: 0 }),
+                        )
+                      } catch {
+                        /* keep the setup draft */
+                      }
+                      setReviewingDraft(false)
+                      go(error.current ? 1 : 0)
+                      notify('Aktif pano değişti. Yeni planın taslak olarak bekliyor.', 'info')
+                      return
+                    }
                     notify('Pano oluşturulamadı. İnternet bağlantını kontrol et.', 'error')
                   } finally {
+                    savingRef.current = false
                     setSaving(false)
                   }
                   return
@@ -828,7 +899,7 @@ function Workspace() {
                 try {
                   localStorage.setItem(storageKey, JSON.stringify(localData))
                 } catch {
-                  notify('Pano kaydedilemedi. Taslağını indir ve tarayıcıdaki boş alanı kontrol et.', 'error')
+                  notify('Pano kaydedilemedi. Tarayıcıdaki boş alanı kontrol edip tekrar dene.', 'error')
                   return
                 }
                 discardDraft(reviewingDraft && pendingDraft ? draftKey + '-restore' : draftKey)
@@ -885,11 +956,6 @@ function Workspace() {
                     )}
                   </section>
                   {firstBoard && <FirstBoard today={today} start={start} inspect={() => go(1, 'sample')} />}
-                  {firstBoard && !guest && !archives.length && (
-                    <button className="text archive-link" onClick={manage}>
-                      Yedekten geri yükle <ChevronRight />
-                    </button>
-                  )}
                   {firstBoard && importCandidate && (
                     <button className="text archive-link" onClick={() => show({ kind: 'import' })}>
                       Bu cihazdaki panoyu aktar <ChevronRight />
@@ -929,17 +995,18 @@ function Workspace() {
                               (ask === 'archive' ? (
                                 <Confirmation
                                   title="Pano arşivlensin mi?"
-                                  description="Panon ve kayıtların arşive taşınacak. Pano yönetiminden tekrar inceleyebilirsin."
+                                  description="Panonu 30 gün boyunca Pano yönetiminden inceleyebilirsin. Ardından pano ve kayıtları kalıcı olarak silinir."
                                   action="Arşive taşı"
                                   onCancel={() => confirm(null)}
                                   onConfirm={() => {
                                     confirm(null)
-                                    if (uid)
-                                      queueAndSyncBoardDelete(uid, board.id, profile, true)
-                                        .then(() => fail(false))
-                                        .catch(() => fail(true))
                                     set({ ...data, archives: archived(), board: null })
-                                    notify('Pano arşivlendi')
+                                    if (uid) {
+                                      notify('Pano arşivleniyor…', 'info')
+                                      queueAndSyncBoardDelete(uid, board.id, profile, true)
+                                        .then(() => saved('Pano arşivlendi.'))
+                                        .catch(saveFailed)
+                                    } else notify('Pano arşivlendi')
                                   }}
                                 />
                               ) : (
@@ -1173,29 +1240,8 @@ function Workspace() {
           profile={profile}
           activeAppearance={appearance}
           syncing={syncing}
-          sync={async () => {
-            if (!uid || syncing) return
-            if (!navigator.onLine) {
-              notify('Eşitleme için internet bağlantısı gerekiyor.', 'error')
-              return
-            }
-            setSyncing(true)
-            try {
-              const fresh = await syncWithServer(uid)
-              if (!fresh) throw Error()
-              set((current) => (current === data ? fresh.data : current))
-              setReminders(fresh.reminderSettings)
-              if (fresh.incomplete || fresh.rejectedReasons.length)
-                notify('Bazı değişiklikler eşitlenemedi. Tekrar dene.', 'error')
-              else {
-                fail(false)
-                notify('Değişiklikler eşitlendi.')
-              }
-            } catch {
-              notify('Eşitleme yapılamadı. Bağlantını kontrol et.', 'error')
-            } finally {
-              setSyncing(false)
-            }
+          sync={() => {
+            if (!syncing) void resync()
           }}
           manage={() => {
             close()
@@ -1221,12 +1267,11 @@ function Workspace() {
               clearThemeParam()
             }
             set({ ...liveData.current, profile: p, board: board ? { ...board, monday: p.monday } : null })
-            notify('Ayarlar kaydedildi')
             if (hasBackend && user) {
               queueAndSyncProfile(user.id, p, board)
-                .then(() => fail(false))
-                .catch(() => fail(true))
-            }
+                .then(() => saved('Ayarlar kaydedildi.'))
+                .catch(saveFailed)
+            } else notify('Ayarlar kaydedildi')
           }}
         />
       )}
@@ -1242,7 +1287,7 @@ function Workspace() {
               if (hasBackend && user) {
                 queueAndSyncProfile(user.id, nextProfile, board)
                   .then(() => fail(false))
-                  .catch(() => fail(true))
+                  .catch(saveFailed)
               }
             }}
           />
@@ -1285,34 +1330,6 @@ function Workspace() {
               <ArrowRight />
               {board ? 'Panoyu yeniden kur' : 'Panonu kur'}
             </button>
-          </div>
-          <h4>Yedekleme</h4>
-          <div className="menu backup-menu">
-            {board && (
-              <button onClick={() => download(JSON.stringify(board))}>
-                <Download />
-                Panoyu indir (JSON)
-              </button>
-            )}
-            <Backup
-              archives={archives}
-              restore={(b) => {
-                setPendingDraft(b)
-                startReview()
-              }}
-            />
-            {legacy('mandala-v2') && (
-              <button onClick={() => download(legacy('mandala-v2')!)}>
-                <Download />
-                Önceki sürümün yedeğini indir
-              </button>
-            )}
-            {legacy() && (
-              <button onClick={() => download(legacy()!)}>
-                <Download />
-                Eski sürümdeki tüm kayıtları indir
-              </button>
-            )}
             {board && ask !== 'board' && (
               <button className="danger" onClick={() => confirm('board')}>
                 <Trash2 />
@@ -1339,23 +1356,26 @@ function Workspace() {
                   return
                 }
                 const deletedId = board.id
-                try {
-                  localStorage.removeItem('mandala-days-' + deletedId)
-                } catch {
-                  /* unavailable */
-                }
-                const wasPersisted = !board.sample
                 set({ ...data, board: null })
                 go(0)
-                notify('Pano silindi.')
-                if (hasBackend && user && wasPersisted) {
-                  queueAndSyncBoardDelete(user.id, deletedId, profile)
-                    .then(() => fail(false))
-                    .catch(() => fail(true))
+                const done = () => {
+                  if (!uid || navigator.onLine) {
+                    try {
+                      localStorage.removeItem('mandala-days-' + deletedId)
+                    } catch {
+                      /* unavailable */
+                    }
+                  }
+                  saved('Pano silindi.')
                 }
+                if (hasBackend && user && !board.sample) {
+                  notify('Pano siliniyor…', 'info')
+                  queueAndSyncBoardDelete(user.id, deletedId, profile).then(done).catch(saveFailed)
+                } else done()
               }}
             />
           )}
+          {archives.length > 0 && <Archives archives={archives} />}
         </Drawer>
       )}
       {panel?.kind === 'import' && importCandidate && user && (
@@ -1484,45 +1504,56 @@ function Workspace() {
             </button>
           }
         >
-          <div className="method">
-            <div>
-              <b>01</b>
+          <ol className="method">
+            {[
+              [
+                'Hedefini ve süreni belirle',
+                'Panonun merkezine ölçülebilir bir hedef yaz. Örneğin, altı ayda 12 kitap bitirmek.',
+              ],
+              [
+                'Alt hedeflere ayır',
+                'Merkezin çevresine en fazla 8 alt hedef ekle. Birine dokunarak o bölüme yaklaş.',
+              ],
+              [
+                'Eylemlerini takip et',
+                'Her alt hedefe en fazla 8 eylem ekle. Bugün ekranında veya takvimde işaretledikçe ilerlemen güncellenir. Boş kareler hesaba katılmaz.',
+              ],
+            ].map(([heading, text]) => (
+              <li key={heading}>
+                <div className="method-grid" aria-hidden="true">
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
+                <div>
+                  <h3>{heading}</h3>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <section className="shortcuts">
+            <h3>Klavye kısayolları</h3>
+            {board && !settingUp && (
               <div>
-                <h3>Hedefini ve süreni belirle</h3>
-                <p>Merkeze ölçülebilir bir hedef yaz. Örneğin altı ayda 12 kitap bitirmek.</p>
+                Panoda ara <kbd>Ctrl / ⌘ + K</kbd>
               </div>
-            </div>
+            )}
             <div>
-              <b>02</b>
-              <div>
-                <h3>Alt hedeflere ayır</h3>
-                <p>En fazla 8 alt hedef ekle. Birine tıklayarak yakınlaş, merkezine tıklayarak düzenle.</p>
-              </div>
+              Paneli kapat <kbd>Esc</kbd>
             </div>
-            <div>
-              <b>03</b>
-              <div>
-                <h3>Eylemlerini takip et</h3>
-                <p>
-                  Her alt hedef için en fazla 8 eylem planla. Yaptıklarını Bugün ekranında veya takvimde
-                  işaretle. İlerleme dolu karelerin ortalamasından hesaplanır.
-                </p>
-              </div>
-            </div>
-          </div>
-          <h3>Klavye kısayolları</h3>
-          <div className="line">
-            Panoda ara <kbd>Ctrl / ⌘ + K</kbd>
-          </div>
-          <div className="line">
-            Geri dön <kbd>Esc</kbd>
-          </div>
+          </section>
         </Drawer>
       )}
       {error ? (
         <div className="toast" role="alert">
           <CircleAlert aria-hidden="true" />
-          <span>Değişiklikler kaydedilemedi. Bağlantını kontrol et.</span>
+          <span>{uid ? 'Eşitleme tamamlanamadı.' : 'Değişiklikler bu cihazda kaydedilemedi.'}</span>
+          {uid && online && (
+            <button disabled={syncing} onClick={() => void resync()}>
+              {syncing ? 'Eşitleniyor…' : 'Tekrar dene'}
+            </button>
+          )}
           <button aria-label="Kapat" onClick={() => fail(false)}>
             <X />
           </button>

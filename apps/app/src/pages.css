@@ -55,8 +55,8 @@
 .drawer-body p:not(:first-child) {
   margin-top: 7px;
 }
-.drawer-body h3 + p {
-  margin-top: -12px !important;
+.drawer-body > h3 + p {
+  margin-top: -12px;
 }
 label {
   display: grid;

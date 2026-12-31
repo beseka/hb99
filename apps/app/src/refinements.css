@@ -341,8 +341,7 @@
   margin-top: 16px;
 }
 .mail-target,
-.review,
-.menu .review input {
+.review {
   overflow-wrap: anywhere;
   max-width: 100%;
   min-width: 0;
@@ -880,30 +879,12 @@
 .review > button {
   justify-self: start;
 }
-.backup {
+.archives {
   border-top: 1px solid var(--line);
   padding-top: 15px;
 }
-.backup summary {
+.archives summary {
   gap: 8px;
-}
-.backup input[type='file'] {
-  font-size: 12px;
-  background: var(--soft);
-  border: 0;
-}
-.backup input::file-selector-button {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  padding: 7px 10px;
-  margin-right: 9px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.backup-detail {
-  scroll-margin-top: 15px;
 }
 .app:is([data-theme='night'], [data-theme='mono']) :is(.drawer, .toast, .drop, #mobile-tools) {
   box-shadow:
@@ -947,5 +928,209 @@
   }
   .app .content:has(.goal-result) .quick {
     order: 0;
+  }
+}
+
+.resume {
+  max-width: 800px;
+  margin: clamp(0px, 3vh, 40px) auto;
+}
+.resume > button {
+  min-height: 40px;
+  margin-bottom: 8px;
+}
+.resume-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px #241c0a06;
+}
+.resume-art {
+  display: flex;
+  align-items: center;
+  min-height: 165px;
+  padding: 24px 5%;
+  background:
+    linear-gradient(90deg, var(--surface), transparent 75%),
+    var(--hero) center 43% / cover;
+}
+.app:is([data-offline], [data-cover='false']) .resume-art {
+  background: linear-gradient(110deg, var(--surface), var(--light));
+  min-height: 110px;
+}
+.app:is([data-offline], [data-cover='false']) .resume-art h1 {
+  max-width: none;
+}
+.resume-art h1 {
+  font:
+    400 clamp(32px, 3.2vw, 45px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  max-width: 48%;
+  text-wrap: balance;
+}
+.resume-content {
+  display: grid;
+  grid-template-columns: 25% minmax(0, 1fr);
+  align-items: center;
+  gap: 7%;
+  padding: 36px 5%;
+}
+.resume-content h2 {
+  display: block;
+  font-size: 25px;
+  margin-bottom: 6px;
+}
+.resume-stage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24px 0 10px;
+  font-size: 13px;
+}
+.resume-stage span {
+  color: var(--muted);
+}
+.resume-track {
+  display: flex;
+  gap: 5px;
+}
+.resume-track i {
+  flex: 1;
+  height: 4px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.resume-track .filled {
+  background: var(--primary);
+}
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+.resume-options {
+  border-top: 1px solid var(--line);
+  padding: 14px 5%;
+  display: flex;
+  justify-content: flex-end;
+}
+.resume-options .decision {
+  width: 100%;
+}
+.resume-options .text {
+  font-size: 13px;
+  min-height: 36px;
+}
+.resume-options svg {
+  width: 16px;
+}
+.method {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.method li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 18px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.method li:first-child {
+  padding-top: 4px;
+}
+.method h3,
+.shortcuts h3 {
+  display: block;
+  line-height: 1.4;
+  font-size: 16px;
+}
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  aspect-ratio: 1;
+  align-self: start;
+  margin-top: 3px;
+}
+.method-grid i {
+  border-radius: 2px;
+  background: var(--line);
+}
+.method li:first-child i:nth-child(5),
+.method li:nth-child(2) i:not(:nth-child(5)),
+.method li:last-child i:nth-child(-n + 3) {
+  background: var(--primary);
+}
+.method li:nth-child(2) i:nth-child(5),
+.method li:last-child i:nth-child(5) {
+  background: var(--ink);
+}
+.shortcuts {
+  display: grid;
+  gap: 14px;
+}
+.shortcuts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.shortcuts kbd {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 6px;
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .resume-content {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+    padding: 24px 6%;
+    gap: 0;
+  }
+  .resume-content .mini {
+    position: absolute;
+    right: 6%;
+    top: 22px;
+    width: 60px;
+    gap: 2px;
+  }
+  .resume-content .mini > div {
+    gap: 1px;
+  }
+  .resume-content h2,
+  .resume-content p {
+    margin-right: 74px;
+  }
+  .resume-content h2 {
+    font-size: 20px;
+  }
+  .resume-art h1 {
+    font-size: clamp(23px, 6.8vw, 32px);
+    max-width: 52%;
+  }
+  .resume-art {
+    min-height: 130px;
+  }
+  .resume-actions button {
+    width: 100%;
+  }
+  .resume-options {
+    justify-content: center;
+  }
+  .resume-stage {
+    margin-top: 30px;
+  }
+  .method li {
+    gap: 14px;
+    grid-template-columns: 32px 1fr;
   }
 }

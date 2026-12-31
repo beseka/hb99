@@ -64,31 +64,28 @@ export async function readSnapshot(userId: string): Promise<CachedSnapshot | nul
   })
 }
 
-export async function writeSnapshot(snapshot: CachedSnapshot): Promise<void> {
+// Keep the cached view and the corresponding outgoing edits in one transaction.
+export async function writeSnapshot(
+  snapshot: CachedSnapshot | null,
+  changes: OutboxChange[] = [],
+): Promise<void> {
   const db = await openDb()
   if (!db) {
-    memKv.set(snapshot.user_id, snapshot)
+    if (snapshot) memKv.set(snapshot.user_id, snapshot)
+    for (const change of changes) memOutbox.set(change.change_id, change)
     return
   }
-  return new Promise((resolve) => {
-    const tx = db.transaction('snapshots', 'readwrite')
-    tx.objectStore('snapshots').put(snapshot)
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['snapshots', 'outbox'], 'readwrite')
     tx.oncomplete = () => resolve()
-    tx.onerror = () => resolve()
-  })
-}
-
-export async function enqueueChange(change: OutboxChange): Promise<void> {
-  const db = await openDb()
-  if (!db) {
-    memOutbox.set(change.change_id, change)
-    return
-  }
-  return new Promise((resolve) => {
-    const tx = db.transaction('outbox', 'readwrite')
-    tx.objectStore('outbox').put(change)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Yerel kayıt başarısız.'))
+    try {
+      if (snapshot) tx.objectStore('snapshots').put(snapshot)
+      for (const change of changes) tx.objectStore('outbox').put(change)
+    } catch (error) {
+      tx.abort()
+      reject(error)
+    }
   })
 }
 
@@ -106,7 +103,7 @@ export async function listOutbox(userId: string): Promise<OutboxChange[]> {
       .filter((c) => c.user_id === userId)
       .sort(compareChanges)
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction('outbox', 'readonly')
     const idx = tx.objectStore('outbox').index('by_user')
     const req = idx.getAll(userId)
@@ -115,7 +112,7 @@ export async function listOutbox(userId: string): Promise<OutboxChange[]> {
       items.sort(compareChanges)
       resolve(items)
     }
-    req.onerror = () => resolve([])
+    req.onerror = () => reject(req.error)
   })
 }
 
@@ -126,12 +123,12 @@ export async function removeOutboxItems(changeIds: string[]): Promise<void> {
     for (const id of changeIds) memOutbox.delete(id)
     return
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction('outbox', 'readwrite')
     const store = tx.objectStore('outbox')
     for (const id of changeIds) store.delete(id)
     tx.oncomplete = () => resolve()
-    tx.onerror = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Yerel kayıt başarısız.'))
   })
 }
 

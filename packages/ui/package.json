@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./Brand.tsx",
+    "./select": "./Select.tsx",
     "./*.css": "./*.css",
     "./assets/*": "./assets/*"
   },

@@ -1,6 +1,6 @@
 ---
-import { ArrowLeft } from 'lucide-react'
-import { Brand } from '@mandala/ui'
+import { ArrowRight } from 'lucide-react'
+import PublicHeader from '../PublicHeader.astro'
 import '@mandala/ui/base.css'
 import '@mandala/ui/brand.css'
 
@@ -9,16 +9,21 @@ export function getStaticPaths() {
     { params: { bilgi: 'gizlilik' }, props: { title: 'Gizlilik', sections: [
       ['Hesabın ve panon', 'Profilin, panon, tamamladığın eylemler ve hatırlatma tercihlerin hesabına kaydedilir. Böylece farklı cihazlarda kaldığın yerden devam edebilirsin.'],
       ['Bu cihazda kalanlar', 'Kurulum taslakların ve günlük notların yalnızca kullandığın tarayıcıda saklanır. Tarayıcı verilerini temizlersen bu kayıtlar da silinir.'],
-      ['Tercihlerin', 'Profil ve ayarlar bölümünden hatırlatmaları yönetebilirsin. Hesabını silmek istersen önce Pano yönetimi bölümünden panonun bir kopyasını indirebilirsin.'],
+      ['Tercihlerin', 'Profil ve ayarlar bölümünden hatırlatmaları yönetebilirsin. Hesabını silmek için Hesap ve güvenlik bölümünü açabilirsin.'],
     ] } },
-    { params: { bilgi: 'kullanim' }, props: { title: 'Kullanım bilgileri', sections: [
+    { params: { bilgi: 'kullanim' }, props: { title: 'Kullanıcı sözleşmesi', sections: [
+      ['Hesabın ve sorumlulukların', 'Mandala kişisel hedeflerini planlamana yardımcı olur. Hesabını yalnızca sen kullanmalı, giriş bilgilerini korumalı ve başkalarına ait özel bilgileri izinsiz paylaşmamalısın.'],
       ['Ücretsiz plan', 'Mandala’da aynı anda bir aktif pano kullanabilirsin. Bir hedefi sekiz alt hedefe, her alt hedefi de sekiz eyleme kadar bölebilirsin.'],
+      ['İçerik ve kullanım', 'Yazdığın hedefler ve notlar sana aittir. Mandala bu içerikleri panonu göstermek ve eşitlemek için işler. Başkalarının hesaplarına erişmeye çalışamaz veya hizmetin çalışmasını engelleyemezsin.'],
       ['Panonu kaydetme', 'Kuruluma hesap açmadan başlayabilirsin. Panonu kaydetmek ve farklı cihazlarda kullanmak için giriş yapman gerekir.'],
-      ['Yeni bir hedefe geçerken', 'Hedef süren bittiğinde süreyi uzatabilir ya da panonu arşivleyebilirsin. Panonun bir kopyasını Pano yönetimi bölümünden indirebilirsin.'],
+      ['Yeni bir hedefe geçerken', 'Hedef süren bittiğinde süreyi uzatabilir ya da panonu arşivleyebilirsin. Eski panon, yeni bir panoyla değiştirdiğinde de arşive taşınır. Arşivdeki panoları 30 gün boyunca Pano yönetiminden inceleyebilirsin. Ardından pano ve kayıtları kalıcı olarak silinir.'],
+      ['Hesabını kapatma', 'Hesap ve güvenlik bölümünden hesabını silebilirsin. Hesabını sildiğinde panolarına ve ilerleme kayıtlarına yeniden erişemezsin. Bu işlem geri alınamaz.'],
     ] } },
   ]
 }
 const { title, sections } = Astro.props
+const privacy = Astro.params.bilgi === "gizlilik"
+const operator = import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
 const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
 ---
 <!doctype html>
@@ -30,22 +35,53 @@ const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
     <title>{title} · Mandala</title>
   </head>
   <body class="landing">
+    <PublicHeader />
     <main>
-      <Brand />
-      <h1>{title}</h1>
-      {sections.map(([heading, text]) => <section><h2>{heading}</h2><p>{text}</p></section>)}
-      <nav>
-        <a href="/"><ArrowLeft /> Ana sayfaya dön</a>
-        {support && <a href={'mailto:' + support}>İletişim</a>}
-      </nav>
+      <div class:list={['cover', { privacy }]}>
+        <h1>{title}</h1>{operator && <p>{operator}</p>}
+      </div>
+      <article>
+        {sections.map(([heading, text], i) => (
+          <section>
+            <span aria-hidden="true">0{i + 1}</span>
+            <div><h2>{heading}</h2><p>{text}</p></div>
+          </section>
+        ))}
+        <footer>
+          <a href={privacy ? '/kullanim/' : '/gizlilik/'}>{privacy ? 'Kullanıcı sözleşmesi' : 'Gizlilik'} <ArrowRight /></a>
+          {support && <a href={'mailto:' + support}>İletişim</a>}
+        </footer>
+      </article>
     </main>
   </body>
 </html>
 <style>
-  main { width: min(90%, 660px); margin: auto; padding: clamp(32px, 7vw, 82px) 0; }
-  h1 { font: 400 clamp(38px, 6vw, 60px)/1.1 var(--serif); margin: 58px 0 36px; }
-  section { margin-block: 28px; }
-  p { margin-top: 8px; font-size: 16px; line-height: 1.7; }
-  nav { display: flex; justify-content: space-between; padding-top: 26px; border-top: 1px solid #24211728; }
-  nav a { display: inline-flex; gap: 8px; align-items: center; color: var(--red); font-weight: 560; }
+  main { width:min(90%,1080px);margin:clamp(20px,3vw,36px) auto 0 }
+  h1::after {content:".";color:var(--red)}
+  footer {display:flex;justify-content:space-between;align-items:center}
+  footer a {display:inline-flex;gap:9px;align-items:center;min-height:44px;font-weight:540}
+  a:hover,footer a,span {color:var(--red)}
+  .cover {
+    display:flex;align-items:center;min-height:clamp(190px,19vw,250px);
+    background:linear-gradient(90deg,#faf4e9 0%, #faf4e9aa 36%, transparent 65%),url('@mandala/ui/assets/summit.jpg') center 48% / cover;
+    border-radius:18px;box-shadow:inset 0 0 0 1px #3f291110;
+    padding:5%;
+  }
+  .privacy {background-image:linear-gradient(90deg,#faf4e9 0%,transparent 60%),url('@mandala/ui/assets/ink.png')}
+  h1 {font:400 clamp(46px,5vw,76px)/1.04 var(--serif);letter-spacing:-.055em;max-width:55%;text-wrap:balance}
+  article {width:min(88%,790px);margin:14px auto 36px}
+  section {display:grid;grid-template-columns:auto 1fr;gap:clamp(18px,3vw,42px);padding:26px 0;border-bottom:1px solid #392b1624}
+  section span {font-size:13px;letter-spacing:.06em;font-weight:630;padding-top:5px}
+  h2 {font-size:20px}
+  p {margin-top:8px;font-size:16px;line-height:1.65;text-wrap:pretty}
+  footer {margin-top:16px}
+  @media(max-width:650px) {
+    article {width:100%;margin-top:5px}
+    .cover {min-height:164px;border-radius:12px;background-position:60% center}
+    h1 {font-size:clamp(32px,8.7vw,44px)}
+    section {padding:20px 0;gap:14px}
+    h2 {font-size:17px}
+    p {font-size:14px}
+    section span {font-size:11px}
+  }
 </style>

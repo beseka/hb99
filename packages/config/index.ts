@@ -16,7 +16,15 @@ export function origin(value: string | undefined, production: boolean, site: 'we
   const defaults = production
     ? { web: 'https://mandala.com', app: 'https://app.mandala.com' }
     : { web: 'http://127.0.0.1:4321', app: 'http://127.0.0.1:5174' }
-  const url = new URL(value || defaults[site])
+  const local = site === 'web' ? 'http://127.0.0.1:4321' : 'http://127.0.0.1:5174'
+  // A developer's .env.local must not override the published domain.
+  const url = new URL(!value || (production && value === local) ? defaults[site] : value)
+  if (
+    url.username ||
+    url.password ||
+    (production && (url.protocol !== 'https:' || /^(localhost|127\.|0\.|\[::1\])/.test(url.hostname)))
+  )
+    throw new Error('Yayında geçerli bir HTTPS site adresi gerekli.')
   if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search || url.hash)
     throw new Error('Geçerli bir HTTP(S) site adresi girin.')
   return url.origin

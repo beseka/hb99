@@ -395,10 +395,16 @@ export function Account({ route }: { route: Route }) {
               <ArrowRight />
             </button>
           </form>
-          {signup && (
+          {(signup || login) && (
             <p className="alternative">
-              <a href={webUrl + '/gizlilik/'}>Gizlilik</a> ·{' '}
-              <a href={webUrl + '/kullanim/'}>Kullanım bilgileri</a>
+              Hesap oluşturarak{' '}
+              <a href={webUrl + '/kullanim/'} target="_blank" rel="noopener noreferrer">
+                Kullanıcı sözleşmesini
+              </a>{' '}
+              kabul edersin.{' '}
+              <a href={webUrl + '/gizlilik/'} target="_blank" rel="noopener noreferrer">
+                Gizlilik
+              </a>
             </p>
           )}
           {login && (
@@ -627,7 +633,11 @@ export function AccountPanel({
         }
         await saveReminderSettings(user.id, next)
         onRemindersSaved?.(next)
-        setNotice('Hatırlatma tercihleri kaydedildi.')
+        setNotice(
+          navigator.onLine
+            ? 'Hatırlatma tercihleri kaydedildi.'
+            : 'Tercihlerin bağlantı sağlandığında eşitlenecek.',
+        )
       } else if (danger) {
         if (!hasPasswordIdentity && !codeSent) {
           if (!user.email) {

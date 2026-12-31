@@ -1,6 +1,7 @@
 ---
 import { ArrowRight, ArrowUpRight, LayoutGrid, Plus } from 'lucide-react'
 import { templates } from '@mandala/content'
+import PublicHeader from '../PublicHeader.astro'
 import { Brand } from '@mandala/ui'
 import torii from '@mandala/ui/assets/torii.jpg?url'
 import { Sample, Walk, Looks } from '../Landing'
@@ -44,27 +45,7 @@ const questions = [
   </head>
   <body>
     <div class="app landing" data-theme="ink">
-      <header class="landing-head">
-        <div class="public-width">
-          <Brand />
-          <details class="mobile-menu"><summary aria-label="Menü">☰</summary><nav>
-            <a href="#ornek">Örnek pano</a><a href="#neden">Neden Mandala?</a><a href="#nasil">Nasıl çalışır?</a><a href="#temalar">Temalar</a><a href="#sss">Sık sorulanlar</a>
-          </nav></details>
-          <div class="links">
-            <a class="example-link" href="#ornek">Örnek pano</a>
-            <a href="#neden">Neden Mandala?</a>
-            <a href="#nasil">Nasıl çalışır?</a>
-            <a href="#temalar">Temalar</a>
-            <a href="#sss">Sık sorulanlar</a>
-          </div>
-          <div class="access">
-            <a href={login}>Giriş yap</a>
-            <a class="public-cta dark" href={freeStart}>
-              Ücretsiz başla <ArrowUpRight />
-            </a>
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
       <main>
         <section class="pitch">
           <div class="public-width">
@@ -145,15 +126,30 @@ const questions = [
         <div class="footer-meta">
           <span>© {new Date().getFullYear()} {operator||'Mandala'}</span>
           <a href="/gizlilik/">Gizlilik</a>
-          <a href="/kullanim/">Kullanım</a>
+          <a href="/kullanim/">Kullanıcı sözleşmesi</a>
         </div>
       </footer>
       <script>
         if (location.hash === '#veriler') location.replace('/gizlilik/')
         if (location.hash === '#kullanim') location.replace('/kullanim/')
-        const menu=document.querySelector<HTMLDetailsElement>('.mobile-menu')
-        document.addEventListener('click',e=>{if(menu && e.target instanceof Element && !e.target.closest('.mobile-menu summary'))menu.open=false})
-        document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape')menu.open=false})
+
+        // Observe the server-rendered content once, without changing React's markup.
+        if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          const observer = new IntersectionObserver((entries) => {
+            for (const { target, isIntersecting } of entries) {
+              if (!isIntersecting) continue
+              observer.unobserve(target)
+              if (!target.matches(':focus-within')) target.classList.add('reveal')
+            }
+          })
+          const parts = document.querySelectorAll(
+            '.sample-copy, .sample-pair, .story > *, .walk-copy, .capture, ' +
+            '.looks > *, .questions h2, .questions details, .last-call .public-width',
+          )
+          for (const part of parts) {
+            if (part.getBoundingClientRect().top >= innerHeight) observer.observe(part)
+          }
+        }
       </script>
     </div>
   </body>

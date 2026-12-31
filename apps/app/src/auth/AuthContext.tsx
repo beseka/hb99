@@ -3,7 +3,7 @@ import type { Session, User } from '@mandala/supabase'
 import { hasBackend, supabase } from '../lib/supabase'
 
 export type PendingIntent =
-  | { kind: 'create_board'; board: unknown }
+  | { kind: 'create_board'; board: unknown; theme?: string }
   | { kind: 'save_board'; board: unknown }
   | { kind: 'save_profile'; profile: unknown }
   | { kind: 'delete_board'; boardId: string }
@@ -16,7 +16,8 @@ export function storePendingIntent(intent: PendingIntent) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(intent))
   } catch {
-    /* ignore storage quota errors */
+    // Never replay an older request after a failed write.
+    clearPendingIntent()
   }
 }
 
@@ -28,11 +29,28 @@ export function hasPendingIntent(): boolean {
   }
 }
 
-export function consumePendingIntent(): PendingIntent | null {
+// Bind before the first network read. A later login in this tab must not inherit the request.
+export function claimPendingIntent(uid: string): boolean {
   try {
+    const key = PENDING_KEY + ':' + uid
     const raw = sessionStorage.getItem(PENDING_KEY)
+    if (raw) {
+      sessionStorage.setItem(key, raw)
+      sessionStorage.removeItem(PENDING_KEY)
+    }
+    return !!sessionStorage.getItem(key)
+  } catch {
+    clearPendingIntent()
+    return false
+  }
+}
+
+export function consumePendingIntent(uid: string): PendingIntent | null {
+  try {
+    const key = PENDING_KEY + ':' + uid
+    const raw = sessionStorage.getItem(key)
     if (!raw) return null
-    sessionStorage.removeItem(PENDING_KEY)
+    sessionStorage.removeItem(key)
     return JSON.parse(raw) as PendingIntent
   } catch {
     return null

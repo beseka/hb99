@@ -14,7 +14,3 @@ export function downloadBlob(file: Blob | null, filename: string) {
     window.dispatchEvent(new CustomEvent(downloadEvent, { detail: started }))
   }
 }
-
-export function download(value: string) {
-  downloadBlob(new Blob([value], { type: 'application/json' }), 'mandala-yedek.json')
-}

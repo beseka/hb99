@@ -41,6 +41,8 @@ const profile = {
   appearance: 'ink',
   timezone: 'Europe/Istanbul',
 }
+let pushStatus = 'applied'
+let loseCreateResponse = false
 let board = null,
   creates = 0,
   archiveFails = false,
@@ -68,17 +70,27 @@ try {
       back.searchParams.set('code', 'mock-google-callback')
       return route.fulfill({ status: 302, headers: { location: back.href } })
     }
-    if (pathname === '/auth/v1/signup') return json(session)
+    if (pathname === '/auth/v1/signup') {
+      if (board) return route.fulfill({ status: 422, json: { msg: 'User already registered' } })
+      return json(session)
+    }
     if (pathname === '/auth/v1/token') return json(session)
     if (pathname === '/rest/v1/profiles') return json([profile])
     if (pathname === '/rest/v1/reminder_settings') return json([])
     if (pathname === '/rest/v1/rpc/get_archives') return archiveFails ? failure() : json([])
     if (pathname === '/rest/v1/rpc/get_board') return boardFails ? failure() : json(board)
+    if (pathname === '/rest/v1/rpc/push_changes') {
+      const changes = request.postDataJSON().p_changes
+      if (pushStatus === 'failure') return failure()
+      if (pushStatus === 'partial') return json({ results: [] })
+      return json({ results: changes.map(({ change_id }) => ({ change_id, status: pushStatus })) })
+    }
     if (pathname === '/rest/v1/rpc/create_board') {
       creates++
       const { p_payload, p_replace_existing } = request.postDataJSON()
       if (p_replace_existing || board) errors.push('Unexpected overwrite')
       board = p_payload
+      if (loseCreateResponse) return failure()
       return json(board)
     }
     errors.push(pathname)
@@ -282,12 +294,67 @@ try {
   await button('Örneği incele').click()
   await button('Şablonu kullan').click()
   for (let i = 0; i < 3; i++) await next()
-  await button('Panoyu oluştur').click()
+  await button('Panoyu oluştur').evaluate((button) => {
+    button.click()
+    button.click()
+  })
   await page.waitForURL(url + 'pano')
-  assert.equal(creates, 2)
+  assert.equal(creates, 2, 'Repeated submit must only create one board')
   assert.equal(board.name, 'Kişisel Gelişim')
   assert.ok(!board.sample)
   assert.ok(board.branches.every((branch) => branch.actions.every((action) => action.logs.length === 0)))
+  // A guest arriving from the landing page may already own a different board.
+  board.name = 'Hesabımdaki eski pano'
+  const original = structuredClone(board)
+  const expectPreserved = async () => {
+    await page.waitForURL(url + 'pano')
+    await page.getByRole('heading', { name: original.name, exact: true }).waitFor()
+    await page.getByText('Bekleyen plan · Kişisel Gelişim', { exact: true }).waitFor()
+    assert.equal(creates, 2)
+    assert.deepEqual(board, original)
+  }
+  await leaveTestSession()
+  await page.goto(freeStart)
+  await page.waitForURL(url + 'kurulum')
+  await page.locator('.picks button').nth(1).click()
+  for (let i = 0; i < 4; i++) await next()
+  await button('Kaydet ve devam et').click()
+  await page.waitForURL(url + 'kayit')
+  const credentials = async () => {
+    await page.locator('form input[type=email]').fill(user.email)
+    await page.locator('form input[type=password]').fill('mock-only-pass')
+  }
+  await page.getByPlaceholder('Adın ve soyadın').fill('Barış Örnek')
+  await credentials()
+  await button('Ücretsiz kayıt ol').click()
+  await page.getByRole('alert').filter({ hasText: 'zaten bir hesap var' }).waitFor()
+  assert.equal(creates, 2)
+  await page.getByRole('link', { name: 'Giriş yap', exact: true }).click()
+  await page.waitForURL(url + 'giris')
+  await credentials()
+  // A separate tab can start a new guest draft before this login finishes.
+  await page.evaluate(() => {
+    const key = 'mandala-draft-guest'
+    const draft = JSON.parse(localStorage.getItem(key))
+    draft.draft.id = 'other-tab'
+    localStorage.setItem(key, JSON.stringify(draft))
+  })
+  await button('Giriş yap').click()
+  await expectPreserved()
+  assert.equal(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('mandala-draft-guest')).draft.id),
+    'other-tab',
+  )
+  await page.reload()
+  await expectPreserved()
+  await button('Mevcut panomla devam et').click()
+  await button('Bekleyen planı sil').click()
+  await page.reload()
+  await page.getByRole('heading', { name: original.name, exact: true }).waitFor()
+  assert.equal(await button('Planı incele').count(), 0)
+  assert.deepEqual(board, original)
+  console.log('Existing email account, draft recovery on reload and discard passed')
+
   const saveGuestWithGoogle = async () => {
     await leaveTestSession()
     await finishSetup()
@@ -297,10 +364,120 @@ try {
     await page.locator('.board-title').waitFor()
   }
   await saveGuestWithGoogle()
-  assert.equal(creates, 2, 'A guest draft cannot replace an existing board')
+  await expectPreserved()
+  // Another device changed the board after the replacement confirmation was opened.
+  await button('Planı incele').click()
+  await page.locator('.setup').waitFor()
+  assert.ok(await button('Panoyu oluştur').isDisabled())
+  await page.locator('.replacing input').check()
+  board = { ...original, id: 'ab111111-1111-4222-8333-222222222222', name: 'Diğer cihazdaki pano' }
+  await button('Panoyu oluştur').click()
+  await page.getByRole('heading', { name: 'Diğer cihazdaki pano', exact: true }).waitFor({ timeout: 5000 })
+  assert.equal(creates, 2, 'Never replace an unseen board')
+  await button('Planı incele').waitFor()
+  console.log('Changed board during replacement preserved')
+
   board = null
+  loseCreateResponse = true
   await saveGuestWithGoogle()
+  loseCreateResponse = false
+  await page.reload()
+  await page.locator('.board-title').waitFor()
+  assert.equal(await button('Planı incele').count(), 0)
+  console.log('Lost create response recovered without duplicate draft')
   assert.equal(creates, 3, 'Guest draft persists across OAuth redirect')
+  await page.locator('nav button').nth(2).click()
+  const check = page.locator('.daily .task-row').getByRole('checkbox').first()
+  for (const status of ['stale', 'rejected']) {
+    pushStatus = status
+    await check.click()
+    await page
+      .locator('.toast')
+      .filter({ hasText: status === 'stale' ? 'Çakışan' : 'kabul edilmedi' })
+      .waitFor()
+    assert.equal(await check.getAttribute('aria-checked'), 'false')
+  }
+  pushStatus = 'partial'
+  await check.click()
+  await button('Tekrar dene').waitFor()
+  pushStatus = 'rejected'
+  await button('Tekrar dene').click()
+  await page.locator('.toast').filter({ hasText: 'kabul edilmedi' }).waitFor()
+  assert.equal(await check.getAttribute('aria-checked'), 'false')
+  pushStatus = 'failure'
+  await check.click()
+  await button('Tekrar dene').waitFor()
+  pushStatus = 'stale'
+  await button('Tekrar dene').click()
+  await page.locator('.toast').filter({ hasText: 'Çakışan' }).waitFor()
+  assert.equal(await check.getAttribute('aria-checked'), 'false')
+  await page.context().setOffline(true)
+  await page.locator('.offline').waitFor()
+  await check.click()
+  assert.equal(await check.getAttribute('aria-checked'), 'true')
+  await page.context().setOffline(false)
+  await page.locator('.toast').filter({ hasText: 'Çakışan' }).waitFor()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.daily .task-row [role=checkbox]')?.getAttribute('aria-checked') === 'false',
+  )
+  console.log('Conflict recovery, rejected update and incomplete response retry passed')
+  // Invalid cached data must not prevent a user from opening their own board.
+  await page.evaluate(
+    (uid) =>
+      localStorage.setItem(
+        'mandala-draft-' + uid + '-restore',
+        JSON.stringify({
+          draft: { name: 'Broken', branches: Array(8).fill(null) },
+          step: 5,
+          template: -1,
+          b: 0,
+          a: 0,
+        }),
+      ),
+    user.id,
+  )
+  await page.goto(url + 'pano')
+  await page.locator('.board-title').waitFor()
+  assert.equal(await button('Planı incele').count(), 0)
+  await leaveTestSession()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'mandala-draft-guest',
+      JSON.stringify({
+        draft: { branches: Array(8).fill({ actions: Array(8).fill(null) }) },
+        step: 3,
+        template: -1,
+        b: 0,
+        a: 0,
+      }),
+    ),
+  )
+  await finishSetup()
+  await button('Kaydet ve devam et').click()
+  boardFails = true
+  await button('Google ile devam et').click()
+  await button('Tekrar dene').waitFor()
+  assert.equal(creates, 3, 'Unavailable board must never trigger a create')
+  const originalId = user.id
+  await leaveTestSession()
+  boardFails = false
+  board = null
+  user.id = profile.id = '00000000-0000-4000-8000-000000000002'
+  await button('Giriş yap').click()
+  await button('Google ile devam et').click()
+  await noBoard()
+  assert.equal(creates, 3, 'Second account cannot inherit the pending plan')
+  assert.equal(await button('Planı incele').count(), 0)
+  await leaveTestSession()
+  user.id = profile.id = originalId
+  board = original
+  await button('Giriş yap').click()
+  await button('Google ile devam et').click()
+  await page.getByRole('heading', { name: original.name, exact: true }).waitFor()
+  await page.getByText('Bekleyen plan · Kişisel Gelişim', { exact: true }).waitFor()
+  assert.equal(creates, 3)
+  console.log('Corrupt drafts, failed board read, account switch and return passed')
   assert.deepEqual(errors, [])
   console.log(
     'Guest setup, signup, Google redirect, identity, existing board, archive failure, retry and first board passed',

@@ -1,6 +1,7 @@
+import { Mini } from './ui'
 import { Confirmation } from './Confirmation'
 import { useState, useRef, useEffect } from 'react'
-import { ArrowRight, ArrowLeft, Check, Plus, X, Download } from 'lucide-react'
+import { ArrowRight, ArrowLeft, Check, Plus, X, Trash2 } from 'lucide-react'
 import {
   blank,
   cells,
@@ -16,8 +17,6 @@ import {
 } from './model'
 import { templates, fromTemplate } from './templates'
 import { Plan, Select, summary, GoalPeriod } from './Plan'
-
-import { download } from './download'
 
 // Keep the original step numbers so existing drafts can resume.
 const steps = ['', 'Şablon', 'Ana hedef', 'Alt hedefler', 'Eylem planı', 'Son kontrol']
@@ -54,13 +53,39 @@ type Saved = {
   reached?: number
   variants?: Record<number, Board>
 }
-function readDraft(key: string): Saved | null {
+export function isDraft(value: unknown): value is Board {
+  const board = value as Board | null
+  return (
+    !!board &&
+    typeof board.name === 'string' &&
+    typeof board.id === 'string' &&
+    typeof board.start === 'string' &&
+    typeof board.end === 'string' &&
+    Array.isArray(board.branches) &&
+    board.branches.length === 8 &&
+    board.branches.every(
+      (branch) =>
+        typeof branch?.name === 'string' &&
+        Array.isArray(branch.actions) &&
+        branch.actions.length === 8 &&
+        branch.actions.every(
+          (action) =>
+            typeof action?.name === 'string' && Array.isArray(action.logs) && Array.isArray(action.weekdays),
+        ),
+    )
+  )
+}
+
+export function readDraft(key: string): Saved | null {
   try {
     const data = JSON.parse(localStorage.getItem(key) || 'null') as Saved | null
     if (
       data &&
-      data.draft.branches.length === 8 &&
-      data.draft.branches.every((s) => s.actions.length === 8) &&
+      isDraft(data.draft) &&
+      Number.isInteger(data.step) &&
+      Number.isInteger(data.template) &&
+      data.template >= -1 &&
+      data.template < templates.length &&
       slots.includes(data.b) &&
       slots.includes(data.a) &&
       (data.step === 0 || steps[data.step])
@@ -98,9 +123,8 @@ export default function Setup({
   create: (board: Board) => void
 }) {
   const [saved, offer] = useState(() => {
-    const saved = readDraft(draftKey)
-    if (initialDraft && saved?.draft.id !== initialDraft.id) return null
-    return saved
+    if (initialDraft) return null
+    return readDraft(draftKey)
   })
   const [discarding, setDiscarding] = useState(false)
   const [dirty, mark] = useState(!!initialDraft)
@@ -206,7 +230,11 @@ export default function Setup({
   function pick(i: number) {
     if (template === i) return
     variants.current[template] = draft
-    const next = variants.current[i] ?? (i < 0 ? blank('', today, monday) : fromTemplate(i, today, monday))
+    const next = isDraft(variants.current[i])
+      ? variants.current[i]
+      : i < 0
+        ? blank('', today, monday)
+        : fromTemplate(i, today, monday)
     delete variants.current[i]
     reach(1)
     choose(i)
@@ -220,7 +248,7 @@ export default function Setup({
     set({ ...draft })
   }
   function next() {
-    if (invalid) return
+    if (invalid || saving) return
     if (template >= 0 && step >= 1) mark(true)
     if (step < 5) {
       jump(step + 1)
@@ -238,76 +266,96 @@ export default function Setup({
     })
     create(board)
   }
-  if (saved)
+  if (saved) {
+    const branches = saved.draft.branches.filter(label)
+    const actions = branches.reduce((count, item) => count + item.actions.filter(label).length, 0)
     return (
-      <section className="panel review">
-        <h1>Yarım kalan planın</h1>
-        <p>
-          {saved.draft.name || 'Yeni pano'} · {steps[saved.step]}
-        </p>
-        <button
-          className="primary"
-          onClick={() => {
-            variants.current = saved.variants ?? {}
-            set(saved.draft)
-            reach(saved.reached ?? saved.step)
-            move(saved.step)
-            choose(saved.template)
-            branch(saved.b)
-            slot(saved.a)
-            offer(null)
-            mark(true)
-          }}
-        >
-          Kaldığım yerden devam et
-        </button>
-        <button className="secondary" onClick={() => download(JSON.stringify(saved.draft))}>
-          Taslağı indir
-        </button>
-        {discarding ? (
-          <Confirmation
-            title="Taslak silinsin mi?"
-            description="Bu taslakta yaptığın değişiklikler silinecek. Kuruluma baştan başlayacaksın."
-            action="Taslağı sil"
-            onCancel={() => setDiscarding(false)}
-            onConfirm={() => {
-              discardDraft(draftKey)
-              variants.current = {}
-              set(
-                initialTemplate >= 0
-                  ? fromTemplate(initialTemplate, today, monday)
-                  : blank('', today, monday),
-              )
-              reach(initialTemplate >= 0 ? 2 : 1)
-              move(initialTemplate >= 0 ? 2 : 1)
-              choose(initialTemplate)
-              branch(0)
-              slot(0)
-              consent(false)
-              mark(false)
-              offer(null)
-              onDiscardDraft?.()
-            }}
-          />
-        ) : (
-          <button className="text danger" onClick={() => setDiscarding(true)}>
-            Taslağı sil ve baştan başla
-          </button>
-        )}
+      <section className="resume">
         <button className="text" onClick={close}>
-          Geri
+          <ArrowLeft /> Geri
         </button>
+        <div className="resume-card">
+          <div className="resume-art">
+            <h1>Yarım kalan planın</h1>
+          </div>
+          <div className="resume-content">
+            <Mini board={saved.draft} />
+            <div>
+              <h2>{label(saved.draft) || 'Yeni pano'}</h2>
+              <p>
+                {branches.length} alt hedef · {actions} eylem
+              </p>
+              <div className="resume-stage">
+                <strong>{steps[saved.step]}</strong>
+                <span>
+                  Adım {saved.step} / {steps.length - 1}
+                </span>
+              </div>
+              <div className="resume-track" aria-hidden="true">
+                {steps.slice(1).map((name, index) => (
+                  <i key={name} className={index < saved.step ? 'filled' : ''} />
+                ))}
+              </div>
+              <div className="resume-actions">
+                <button
+                  className="primary"
+                  onClick={() => {
+                    variants.current = { ...saved.variants }
+                    set(saved.draft)
+                    reach(saved.reached ?? saved.step)
+                    move(saved.step)
+                    choose(saved.template)
+                    branch(saved.b)
+                    slot(saved.a)
+                    offer(null)
+                    mark(true)
+                  }}
+                >
+                  Kaldığım yerden devam et <ArrowRight />
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="resume-options">
+            {discarding ? (
+              <Confirmation
+                title="Taslak silinsin mi?"
+                description="Bu taslakta yaptığın değişiklikler silinecek. Kuruluma baştan başlayacaksın."
+                action="Taslağı sil"
+                onCancel={() => setDiscarding(false)}
+                onConfirm={() => {
+                  discardDraft(draftKey)
+                  variants.current = {}
+                  set(
+                    initialTemplate >= 0
+                      ? fromTemplate(initialTemplate, today, monday)
+                      : blank('', today, monday),
+                  )
+                  reach(initialTemplate >= 0 ? 2 : 1)
+                  move(initialTemplate >= 0 ? 2 : 1)
+                  choose(initialTemplate)
+                  branch(0)
+                  slot(0)
+                  consent(false)
+                  mark(false)
+                  offer(null)
+                  onDiscardDraft?.()
+                }}
+              />
+            ) : (
+              <button className="text danger" onClick={() => setDiscarding(true)}>
+                <Trash2 /> Taslağı sil ve baştan başla
+              </button>
+            )}
+          </div>
+        </div>
       </section>
     )
+  }
   return (
     <section className="setup" onChangeCapture={() => mark(true)}>
       {storageFailure ? (
-        <p role="alert">
-          Taslak kaydedilemedi. Sayfayı kapatmadan önce planını indir.{' '}
-          <button className="text" onClick={() => download(JSON.stringify(draft))}>
-            İndir
-          </button>
-        </p>
+        <p role="alert">Taslak kaydedilemedi. Bu sayfayı kapatırsan değişikliklerini kaybedebilirsin.</p>
       ) : dirty ? (
         <small>Taslağın bu tarayıcıya kaydedildi.</small>
       ) : null}
@@ -583,12 +631,8 @@ export default function Setup({
                     Ücretsiz planda tek pano var. Devam edersen “{current.name}”{' '}
                     {current.sample
                       ? 'örnek panosu değiştirilecek.'
-                      : 'panosu geçmişiyle birlikte arşivlenecek.'}
+                      : 'panosu kayıtlarıyla birlikte 30 gün arşivde kalacak, ardından kalıcı olarak silinecek.'}
                   </p>
-                  <button className="text" onClick={() => download(JSON.stringify(current))}>
-                    <Download />
-                    Mevcut panoyu indir
-                  </button>
                   <label className="toggle">
                     <input type="checkbox" checked={confirmed} onChange={() => consent(!confirmed)} />
                     {current.sample

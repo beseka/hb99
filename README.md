@@ -34,7 +34,7 @@ Aynı repodan iki ayrı statik site kurulur. İkisi de çalışma alanı kökün
 
 Geliştirme sırasında yerel adresler, üretim derlemesinde tablodaki alan adları kullanılır. Adresleri değiştirmek için ilgili projenin `.env.example` dosyasından `.env.local` oluşturun veya yayın ortamında değişkeni tanımlayın. Adresler protokol içermeli ve alt yol içermemelidir. Değişiklikten sonra yeniden derleyin. Bu değerler tarayıcıya gider, gizli bilgi koymayın.
 
-`pnpm preview` son derlemeleri yerelde sunar. Önce geliştirme sunucularını durdurun. Siteler arası geçişleri de yerelde tutmak için derlemeden önce her iki projenin örnek yerel adreslerini kullanın. Üretim adreslerini dışarıya istek atmadan sınamak için `pnpm test:dist` kullanın.
+`pnpm preview` son derlemeleri yerelde sunar. Önce geliştirme sunucularını durdurun. Yerel bağlantılarla çalışmak için pnpm dev kullanın. Yayın derlemesi örnek geliştirme adreslerini üretim alan adlarına çevirir. Uygulama için VITE_SUPABASE_URL (HTTPS) ve VITE_SUPABASE_ANON_KEY (publishable veya anon) zorunludur. Tanıtım sitesinde PUBLIC_OPERATOR_NAME ve PUBLIC_SUPPORT_EMAIL değerlerini yayın öncesinde tanımlayın. Üretim adreslerini dışarıya istek atmadan sınamak için `pnpm test:dist` kullanın.
 
 Tanıtım sitesinde statik dosya sunumu yeterlidir. Uygulamada dosya olarak bulunmayan yollar `/index.html` dosyasına 200 durumuyla dönmelidir. Bunun için `apps/app/public/_redirects` ve `apps/app/vercel.json` bulunur. Vercel'de uygulama proje kökü olarak `apps/app` seçilirse derleme komutu `pnpm build`, çıktı dizini `dist` olur. Alan adlarının ve DNS'in bağlanması yayın ortamına aittir.
 
@@ -64,7 +64,7 @@ Tanıtım sayfasındaki örnekte yalnızca alt hedef seçip ilgili eylemleri gö
 
 - Supabase bağlıyken henüz panon yoksa **Pano oluştur ve başla** ile kurulumu aç. İstersen önce **Örneği incele** ile Kişisel Gelişim panosuna göz at. **Şablonu kullan** ile hedefleri ve eylemleri kendi planına uyarlayabilirsin. Örneğin ilerleme kayıtları aktarılmaz.
 - Ana hedefini, süreni, en az bir alt hedefini ve eylemini belirle. Misafir olarak ilerlersen son adımda kayıt olabilir veya giriş yapabilirsin. Mevcut hesabında pano varsa korunur. Supabase devre dışıyken yerel önizleme örnek panoyla başlar.
-- Ücretsiz hesapta tek aktif pano sınırı veritabanında uygulanır. Ana sayfadaki üç noktadan veya profil ayarlarındaki **Pano yönetimi** bölümünden mevcut panoyu JSON olarak indirebilir, yeniden kurabilir veya silebilirsin.
+- Ücretsiz hesapta tek aktif pano sınırı veritabanında uygulanır. Ana sayfadaki üç noktadan veya profil ayarlarındaki **Pano yönetimi** bölümünden mevcut panoyu yeniden kurabilir veya silebilirsin.
 - **Panom** sekmesinde bir kareye dokunarak ilgili 3 × 3 bloğa odaklan. Sağ panelden adları, notları ve eylem planlarını düzenle. **Esc** paneli kapatır. İkinci basışta tam panoya dönersin.
 - Üst menüdeki tema düğmesinden Mürekkep, Gece, Lavanta, Orman, Sakura veya Monokrom görünümünü seçebilirsin. Profil ayarları ayrıca fotoğraf, isim, haftanın ilk günü ve hareket tercihlerini içerir. **Ctrl + K** veya **⌘ + K** pano içinde arama yapar.
 
@@ -82,13 +82,13 @@ Dönemi ana hedefte seçin. Başlangıç varsayılan olarak bugündür. 3 ay, 6 
 
 Süre değişince toplam tekrar ve tek seferlik hedefler sabit kalır. Günlük ve haftalık hedefler yeniden hesaplanır. Geçen süre tamamlanmış günlerin oranıdır. Tempo karşılaştırması günlük planda dünü, haftalık tekrarda kapanmış haftaları, sabit sayıda tekrarda eşit dağılımı temel alır. Tek seferlik işlerin ara tarihi yoktur.
 
-Dönem sonunda Genel bakış ekranında sonuç, uzatma ve arşiv seçenekleri görünür. Kişisel panolar yenisi kurulunca arşive alınır. Arşivden JSON indirilebilir. Tek aktif pano sınırı korunur.
+Dönem sonunda Genel bakış ekranında sonuç, uzatma ve arşiv seçenekleri görünür. Kişisel panolar yenisi kurulunca arşive alınır. Arşivdeki panolar Pano yönetiminden incelenebilir. Tek aktif pano sınırı korunur.
 
 Yalnızca eylemler işaretlenebilir. Ana hedef ve alt hedefler ilerleme özetidir. Her eylemin oranı, plana uyan kayıtların hedef gün sayısına bölünmesiyle bulunur ve %100 ile sınırlanır. Plan dışına çıkan eski kayıtlar geçmişte kalır. Adı olan eylemler alt hedefi, adı veya eylemi olan alt hedefler ana hedefi eşit ağırlıkla etkiler.
 
 ## Yerel veriler
 
-Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur ve **Pano yönetimi** ekranından ayrıca indirilebilir. Pano yönetiminde tekil JSON pano yedeği yüklenebilir ve son kontrolde onaylanabilir. Günlük cihaz tercihleri pano yedeğine dahil değildir. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
+Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içinde `mandala-v3` anahtarında tutulur. İlk açılışta v2 veya v1 verisinden geçiş yapılır. Eski kayıtlar değiştirilmez. Önceki panonun başlangıcı eski tarihlerden alınır, bitişi geçiş gününden bir yıl sonrası olacak şekilde ayarlanır. Ana hedef üzerinden değiştirilebilir. Önceki tarihli tek seferlik eylemler artık esnektir. Tekrar aralıkları değiştiği için yüzdeler yeniden hesaplanır. Önceki sürümdeki ilk kişisel pano, yoksa ilk örnek pano etkinleştirilir. Eski `mandala-v1` kaydı korunur. Tarayıcı verilerini silmek kayıtları kaldırır. Farklı portlar ve alan adları farklı kayıtlar kullanır.
 
 ## Doğrulama
 

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { origin } from '@mandala/config'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
@@ -8,6 +9,23 @@ export default defineConfig({
       name: 'mandala-offline',
       apply: 'build',
       enforce: 'post',
+      configResolved({ env }) {
+        origin(env.VITE_WEB_URL, true, 'web')
+        const key = env.VITE_SUPABASE_ANON_KEY?.trim()
+        if (!env.VITE_SUPABASE_URL || !key)
+          throw new Error('Üretim için VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY gerekli.')
+        if (!env.VITE_SUPABASE_URL.startsWith('https://')) throw new Error('Supabase HTTPS adresi gerekli.')
+        origin(env.VITE_SUPABASE_URL, true, 'app')
+        if (!key.startsWith('sb_publishable_')) {
+          let role
+          try {
+            role = JSON.parse(atob(key.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).role
+          } catch {
+            /* Only client keys can be bundled. */
+          }
+          if (role !== 'anon') throw new Error('Supabase istemci anahtarı geçersiz.')
+        }
+      },
       generateBundle(_, bundle) {
         const files = Object.keys(bundle)
           .filter((file) => /\.(css|js|woff2)$/.test(file))

@@ -42,6 +42,21 @@ try {
   const preview = async (suffix) => {
     await p.locator('astro-island[ssr]:has(.sample)').waitFor({ state: 'detached' })
     await click('.pitch-buttons a[href="#ornek"]')
+    const picker = p.getByRole('combobox', { name: 'Örnek hedef' })
+    await picker.click()
+    assert.equal(await p.getByRole('option').count(), 3)
+    await p
+      .locator('.sample-copy .drop')
+      .screenshot({ path: 'test-results/picker' + suffix + '.png', animations: 'disabled' })
+    await picker.press('ArrowDown')
+    await picker.press('Enter')
+    assert.equal(await p.locator('.sample-grid strong').first().textContent(), 'Sağlıklı Yaşam')
+    assert.match(await p.locator('.sample .quiet-action').getAttribute('href'), /ornek=2$/)
+    await picker.click()
+    await picker.press('Escape')
+    assert.equal(await picker.getAttribute('aria-expanded'), 'false')
+    await picker.click()
+    await p.getByRole('option', { name: 'Kişisel Gelişim' }).click()
     const branches = p.locator('.sample-grid:not(.sample-actions) button')
     assert.equal(await branches.count(), 8)
     for (const button of await branches.all()) {
@@ -171,13 +186,16 @@ try {
   await p.locator('.looks').screenshot({ path: 'test-results/themes-mobile.png', animations: 'disabled' })
   for (const [path, heading] of [
     ['/gizlilik/', 'Gizlilik'],
-    ['/kullanim/', 'Kullanım bilgileri'],
+    ['/kullanim/', 'Kullanıcı sözleşmesi'],
   ]) {
     await click(`footer a[href="${path}"]`)
     await p.waitForURL(new URL(path, web).href)
     assert.equal(await p.locator('h1').textContent(), heading)
     await visible()
-    await click('nav a')
+    await p.locator('.landing-head .access .public-cta').waitFor()
+    await click('.mobile-menu summary')
+    assert.equal(await p.locator('.mobile-menu nav a').first().getAttribute('href'), '/#ornek')
+    await click('.landing-head .wordmark')
     await p.waitForURL(new URL(web).href)
   }
   for (const width of [320, 680, 768, 912, 1121]) {

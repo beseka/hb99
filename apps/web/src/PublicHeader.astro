@@ -1,0 +1,42 @@
+---
+import { ArrowUpRight } from 'lucide-react'
+import { Brand } from '@mandala/ui'
+import { appUrl } from './links'
+import './header.css'
+
+const links = [
+  ['ornek', 'Örnek pano'],
+  ['neden', 'Neden Mandala?'],
+  ['nasil', 'Nasıl çalışır?'],
+  ['temalar', 'Temalar'],
+  ['sss', 'Sık sorulanlar'],
+]
+const home = Astro.url.pathname === '/' ? '' : '/'
+---
+<header class="landing-head">
+  <div class="public-width">
+    <Brand />
+    <details class="mobile-menu">
+      <summary aria-label="Menü">☰</summary>
+      <nav>
+        {links.map(([id, text]) => <a href={home + '#' + id}>{text}</a>)}
+      </nav>
+    </details>
+    <nav class="links">
+      {links.map(([id, text]) => <a class:list={{'example-link': id === 'ornek'}} href={home + '#' + id}>{text}</a>)}
+    </nav>
+    <div class="access">
+      <a href={appUrl + '/giris'}>Giriş yap</a>
+      <a class="public-cta dark" href={appUrl + '/kurulum?basla=1'}>Ücretsiz başla <ArrowUpRight /></a>
+    </div>
+  </div>
+</header>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.mobile-menu')
+  document.addEventListener('click', (e) => {
+    if (menu && e.target instanceof Element && !e.target.closest('.mobile-menu summary')) menu.open = false
+  })
+  document.addEventListener('keydown', (e) => {
+    if (menu && e.key === 'Escape') menu.open = false
+  })
+</script>

@@ -11,14 +11,7 @@ import {
   type Data,
   type Profile,
 } from '../model'
-import {
-  enqueueChange,
-  listOutbox,
-  readSnapshot,
-  removeOutboxItems,
-  writeSnapshot,
-  type OutboxChange,
-} from './idb'
+import { listOutbox, readSnapshot, removeOutboxItems, writeSnapshot, type OutboxChange } from './idb'
 
 export type ReminderSettings = {
   daily_enabled: boolean
@@ -157,12 +150,38 @@ export async function loadCachedUserData(userId: string): Promise<SyncState | nu
   }
 }
 
+// Serialize requests per account, including across tabs where Web Locks are available.
+const tails = new Map<string, Promise<unknown>>()
+async function ordered<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  if (navigator.locks) return await navigator.locks.request('mandala-' + key, operation)
+  const result = (tails.get(key) ?? Promise.resolve()).then(operation, operation)
+  tails.set(key, result)
+  const clear = () => {
+    if (tails.get(key) === result) tails.delete(key)
+  }
+  result.then(clear, clear)
+  return result
+}
+
+export class SyncConflict extends Error {}
+export class ActiveBoardChanged extends Error {
+  constructor(readonly current: Board | null) {
+    super('Aktif pano değişti.')
+  }
+}
+
+async function checkSession(userId: string) {
+  const session = await supabase?.auth.getSession()
+  if (session?.data.session?.user.id !== userId) throw new Error('Oturum değişti.')
+}
+
 async function pushPending(userId: string): Promise<string[]> {
   if (!supabase || !navigator.onLine) return []
   const rejectedReasons: string[] = []
-  const outbox = await listOutbox(userId)
+  const outbox = await ordered('cache-' + userId, () => listOutbox(userId))
 
   if (outbox.length > 0) {
+    await checkSession(userId)
     const { data: pushRes, error: pushErr } = await supabase
       .schema('api')
       .rpc('push_changes', { p_changes: outbox as unknown as Json })
@@ -171,14 +190,15 @@ async function pushPending(userId: string): Promise<string[]> {
     if (pushRes && typeof pushRes === 'object' && 'results' in pushRes) {
       const results = (pushRes as { results: Array<{ change_id: string; status: string; reason?: string }> })
         .results
-      const doneIds: string[] = []
+      const pending = new Set(outbox.map((c) => c.change_id))
       for (const r of results) {
-        if (r.status === 'applied' || r.status === 'stale' || r.status === 'rejected') {
-          doneIds.push(r.change_id)
-          if (r.status === 'rejected' && r.reason) rejectedReasons.push(r.reason)
-        }
+        if (!pending.delete(r.change_id) || !['applied', 'rejected', 'stale'].includes(r.status))
+          throw new Error('Geçersiz eşitleme yanıtı.')
+        if (r.status !== 'applied')
+          rejectedReasons.push(r.status === 'stale' ? 'stale' : r.reason || 'rejected')
       }
-      await removeOutboxItems(doneIds)
+      if (pending.size) throw new Error('Eksik eşitleme yanıtı.')
+      await removeOutboxItems(outbox.map((c) => c.change_id))
     } else throw new Error('Sunucudan geçerli bir yanıt alınamadı.')
   }
   return rejectedReasons
@@ -187,12 +207,20 @@ async function pushPending(userId: string): Promise<string[]> {
 // The snapshot was already updated locally. Avoid downloading all archived
 // boards, the profile, avatar and full active board on each checkmark.
 async function flush(userId: string) {
-  const rejected = await pushPending(userId)
-  if (rejected.length) throw new Error(rejected[0])
+  const rejected = await ordered(userId, () => pushPending(userId))
+  if (rejected.length) {
+    window.dispatchEvent(new CustomEvent('mandala-conflict', { detail: { userId, reasons: rejected } }))
+    throw new SyncConflict()
+  }
 }
 
 export async function syncWithServer(userId: string): Promise<SyncState | null> {
   if (!supabase || !navigator.onLine) return loadCachedUserData(userId)
+  return ordered(userId, () => pull(userId))
+}
+
+async function pull(userId: string): Promise<SyncState> {
+  if (!supabase || !navigator.onLine) throw new Error('Bağlantı kurulamadı.')
   const rejectedReasons = await pushPending(userId)
   const [
     { data: profileRow, error: profileErr },
@@ -236,56 +264,97 @@ export async function syncWithServer(userId: string): Promise<SyncState | null> 
     : (cached?.reminderSettings ?? DEFAULT_REMINDERS)
 
   const now = new Date().toISOString()
-  const remaining = await listOutbox(userId)
+  // Edits made while the read was in flight take priority over the old response.
+  return ordered('cache-' + userId, async () => {
+    const remaining = await listOutbox(userId)
+    if (remaining.length) {
+      const current = await loadCachedUserData(userId)
+      if (!current) throw new Error('Bekleyen kayıtlar var.')
+      return { ...current, rejectedReasons }
+    }
 
-  await writeSnapshot({
-    user_id: userId,
-    last_sync_at: now,
-    profile,
-    board,
-    archives,
-    reminder_settings: reminderSettings,
+    await writeSnapshot({
+      user_id: userId,
+      last_sync_at: now,
+      profile,
+      board,
+      archives,
+      reminder_settings: reminderSettings,
+    })
+
+    return {
+      data: { profile, board, archives },
+      reminderSettings,
+      pendingCount: remaining.length,
+      lastSyncAt: now,
+      incomplete: Boolean(profileErr || reminderErr || archiveErr),
+      rejectedReasons,
+    }
   })
-
-  return {
-    data: { profile, board, archives },
-    reminderSettings,
-    pendingCount: remaining.length,
-    lastSyncAt: now,
-    incomplete: Boolean(profileErr || reminderErr || archiveErr),
-    rejectedReasons,
-  }
 }
 
 export async function createBoardRemote(
   userId: string,
   board: Board,
-  replaceExisting = false,
+  replaceExisting: string | false = false,
 ): Promise<Board> {
-  if (!supabase) throw new Error('Backend yapılandırılmamış.')
-  const prepared = ensureBoardIds(board)
-  const { data, error } = await supabase.schema('api').rpc('create_board', {
-    p_payload: prepared as unknown as Json,
-    p_replace_existing: replaceExisting,
+  const client = supabase
+  if (!client) throw new Error('Backend yapılandırılmamış.')
+  if (!navigator.onLine) throw new Error('Pano oluşturmak için bağlantı gerekiyor.')
+  return ordered(userId, async () => {
+    const conflicts = await pushPending(userId)
+    if (conflicts.length) {
+      window.dispatchEvent(new CustomEvent('mandala-conflict', { detail: { userId, reasons: conflicts } }))
+      throw new SyncConflict()
+    }
+    const prepared = ensureBoardIds(board)
+    const active = async () => {
+      const { data, error } = await client.schema('api').rpc('get_board', {})
+      if (error) throw error
+      await checkSession(userId)
+      return data as unknown as Board | null
+    }
+    // Confirmations apply only to the board that was visible when the user consented.
+    await checkSession(userId)
+    const previous = replaceExisting ? await active() : null
+    if (replaceExisting && previous?.id !== replaceExisting && previous?.id !== prepared.id)
+      throw new ActiveBoardChanged(previous)
+    let created = previous?.id === prepared.id ? previous : null
+    if (!created) {
+      const { data, error } = await client.schema('api').rpc('create_board', {
+        p_payload: prepared as unknown as Json,
+        p_replace_existing: Boolean(replaceExisting),
+      })
+      if (error || !data) {
+        // A lost response does not mean the transaction was rolled back.
+        const current = await active()
+        if (current?.id !== prepared.id) {
+          if (current && current.id !== replaceExisting) throw new ActiveBoardChanged(current)
+          throw error ?? new Error('Pano kaydedilemedi.')
+        }
+        created = current
+      } else created = data as unknown as Board
+    }
+    const snap = await readSnapshot(userId)
+    await writeSnapshot({
+      user_id: userId,
+      last_sync_at: new Date().toISOString(),
+      profile: snap?.profile ?? {
+        name: 'Kullanıcı',
+        avatar: '',
+        monday: true,
+        motion: true,
+        appearance: 'ink',
+      },
+      board: created,
+      archives:
+        replaceExisting && (snap?.board as Board | null)?.id === replaceExisting && snap?.board
+          ? [snap.board, ...(snap.archives ?? [])]
+          : snap?.archives,
+      reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+    })
+    return created
   })
-  if (error) throw new Error(error.message)
-  const created = data as unknown as Board
-  const snap = await readSnapshot(userId)
-  await writeSnapshot({
-    user_id: userId,
-    last_sync_at: new Date().toISOString(),
-    profile: snap?.profile ?? {
-      name: 'Kullanıcı',
-      avatar: '',
-      monday: true,
-      motion: true,
-      appearance: 'ink',
-    },
-    board: created,
-    archives: replaceExisting && snap?.board ? [snap.board, ...(snap.archives ?? [])] : snap?.archives,
-    reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
-  })
-  return created
 }
 
 export async function queueAndSyncBoardDiff(
@@ -300,7 +369,7 @@ export async function queueAndSyncBoardDiff(
   if (!prev || prev.id !== next.id) {
     // Full board creation requires online RPC or immediate creation
     if (navigator.onLine && supabase) {
-      await createBoardRemote(userId, next, true)
+      await createBoardRemote(userId, next, false)
       return { pendingCount: (await listOutbox(userId)).length }
     }
   } else {
@@ -400,18 +469,20 @@ export async function queueAndSyncBoardDiff(
     })
   }
 
-  for (const c of changes) await enqueueChange(c)
-
-  const snap = await readSnapshot(userId)
-  await writeSnapshot({
-    user_id: userId,
-    last_sync_at: snap?.last_sync_at ?? null,
-    profile,
-    board: next,
-    archives: snap?.archives,
-    reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+  await ordered('cache-' + userId, async () => {
+    const snap = await readSnapshot(userId)
+    await writeSnapshot(
+      {
+        user_id: userId,
+        last_sync_at: snap?.last_sync_at ?? null,
+        profile,
+        board: next,
+        archives: snap?.archives,
+        reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+      },
+      changes,
+    )
   })
-
   if (changes.length > 0) await flush(userId)
 
   return { pendingCount: (await listOutbox(userId)).length }
@@ -423,28 +494,33 @@ export async function queueAndSyncProfile(
   board: Board | null,
 ): Promise<void> {
   const ts = new Date().toISOString()
-  await enqueueChange({
-    change_id: uniqueId(),
-    user_id: userId,
-    entity: 'profile',
-    client_updated_at: ts,
-    data: {
-      display_name: profile.name,
-      avatar_path: profile.avatarPath ?? '',
-      week_starts_monday: profile.monday,
-      motion: profile.motion,
-      appearance: profile.appearance ?? 'ink',
-      timezone: profile.timezone ?? browserTimezone(),
-    },
-  })
-  const snap = await readSnapshot(userId)
-  await writeSnapshot({
-    user_id: userId,
-    last_sync_at: snap?.last_sync_at ?? null,
-    profile,
-    board: board && !board.sample ? { ...board, monday: profile.monday } : null,
-    archives: snap?.archives,
-    reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+  await ordered('cache-' + userId, async () => {
+    const change: OutboxChange = {
+      change_id: uniqueId(),
+      user_id: userId,
+      entity: 'profile',
+      client_updated_at: ts,
+      data: {
+        display_name: profile.name,
+        avatar_path: profile.avatarPath ?? '',
+        week_starts_monday: profile.monday,
+        motion: profile.motion,
+        appearance: profile.appearance ?? 'ink',
+        timezone: profile.timezone ?? browserTimezone(),
+      },
+    }
+    const snap = await readSnapshot(userId)
+    await writeSnapshot(
+      {
+        user_id: userId,
+        last_sync_at: snap?.last_sync_at ?? null,
+        profile,
+        board: board && !board.sample ? { ...board, monday: profile.monday } : null,
+        archives: snap?.archives,
+        reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+      },
+      [change],
+    )
   })
   await flush(userId)
 }
@@ -456,37 +532,44 @@ export async function queueAndSyncBoardDelete(
   archive = false,
 ): Promise<void> {
   const ts = new Date().toISOString()
-  await enqueueChange({
-    change_id: uniqueId(),
-    user_id: userId,
-    entity: archive ? 'board_archive' : 'board_delete',
-    id: boardId,
-    client_updated_at: ts,
-    data: {},
-  })
-  const snap = await readSnapshot(userId)
-  await writeSnapshot({
-    user_id: userId,
-    last_sync_at: snap?.last_sync_at ?? null,
-    profile,
-    board: null,
-    archives: archive && snap?.board ? [snap.board, ...(snap.archives ?? [])] : snap?.archives,
-    reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+  await ordered('cache-' + userId, async () => {
+    const change: OutboxChange = {
+      change_id: uniqueId(),
+      user_id: userId,
+      entity: archive ? 'board_archive' : 'board_delete',
+      id: boardId,
+      client_updated_at: ts,
+      data: {},
+    }
+    const snap = await readSnapshot(userId)
+    await writeSnapshot(
+      {
+        user_id: userId,
+        last_sync_at: snap?.last_sync_at ?? null,
+        profile,
+        board: null,
+        archives: archive && snap?.board ? [snap.board, ...(snap.archives ?? [])] : snap?.archives,
+        reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+      },
+      [change],
+    )
   })
   await flush(userId)
 }
 
 export async function saveReminderSettings(userId: string, settings: ReminderSettings): Promise<void> {
   const ts = new Date().toISOString()
-  await enqueueChange({
-    change_id: uniqueId(),
-    user_id: userId,
-    entity: 'reminder_settings',
-    client_updated_at: ts,
-    data: settings,
+  await ordered('cache-' + userId, async () => {
+    const change: OutboxChange = {
+      change_id: uniqueId(),
+      user_id: userId,
+      entity: 'reminder_settings',
+      client_updated_at: ts,
+      data: settings,
+    }
+    const snap = await readSnapshot(userId)
+    await writeSnapshot(snap ? { ...snap, reminder_settings: settings } : null, [change])
   })
-  const snap = await readSnapshot(userId)
-  if (snap) await writeSnapshot({ ...snap, reminder_settings: settings })
   await flush(userId)
 }
 

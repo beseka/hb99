@@ -1,3 +1,4 @@
+import { Select } from '@mandala/ui/select'
 import { useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { themes } from '@mandala/content'
@@ -41,21 +42,18 @@ export function Sample({
           Hedeften <em>eyleme.</em>
         </h2>
         <p>Bir alt hedef seç ve ilk eylemini işaretle.</p>
-        <select
-          aria-label="Örnek hedef"
-          value={index}
-          onChange={(e) => {
-            choose(+e.target.value)
+        <Select
+          compact
+          title="Örnek hedef"
+          value={String(index)}
+          options={examples.map((item, i) => ({ id: String(i), title: item.name }))}
+          change={(id) => {
+            if (+id === index) return
+            choose(+id)
             select(0)
             toggle([])
           }}
-        >
-          {examples.map((x, i) => (
-            <option value={i} key={x.name}>
-              {x.name}
-            </option>
-          ))}
-        </select>
+        />
         <p role="status">{completed.length} / 64 eylem tamamlandı</p>
         <a className="quiet-action" href={signup + '?ornek=' + (index + 1)}>
           Şablonu kullan <ArrowRight />

@@ -195,6 +195,23 @@ try {
   await btn('Genel bakış')
   await btn('Pano seçenekleri')
   await btn('Panoyu yeniden kur')
+  await loc('.resume').waitFor()
+  assert.equal(await loc('.resume .mini i').count(), 81)
+  await visible()
+  await btn('Nasıl çalışır?')
+  await loc('.method').waitFor()
+  assert.ok(
+    await loc('.method li').evaluateAll(
+      (items) =>
+        items.length === 3 &&
+        items.every(
+          (item) =>
+            item.querySelector('p').getBoundingClientRect().top >
+            item.querySelector('h3').getBoundingClientRect().bottom,
+        ),
+    ),
+  )
+  await btn('Kuruluma dön')
   await btn('Kaldığım yerden devam et')
   assert.match(await loc('.review').textContent(), /Kariyer Planı/)
   await btn('Kurulumu kapat')
@@ -229,23 +246,11 @@ try {
   await btn('Genel bakış')
   await btn('Pano seçenekleri')
   assert.equal((await storage()).archives[0].name, '2027 Planım')
-  const upload = loc('.menu input[type=file]')
-  await upload.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
-  await p.getByRole('alert').filter({ hasText: 'Geçerli bir Mandala' }).waitFor()
-  await loc('.drawer').screenshot({ path: 'test-results/import-error.png', animations: 'disabled' })
-  await upload.setInputFiles({
-    name: 'plan.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify((await storage()).archives[0])),
-  })
-  await btn('Geri yüklemeyi incele')
-  assert.equal(await loc('.review h3').textContent(), '2027 Planım')
-  assert.ok(await p.getByRole('button', { name: 'Panoyu oluştur' }).isDisabled())
+  assert.equal(await loc('.drawer input[type=file]').count(), 0)
+  assert.doesNotMatch(await loc('.drawer').innerText(), /JSON|Yedekleme/)
+  await click('.archives summary')
+  await loc('.archives p').first().waitFor()
   assert.equal((await storage()).board.name, 'Sağlıklı Yaşam')
-  await btn('Kurulumu kapat')
-  await btn('Mevcut panomla devam et')
-  await btn('Bekleyen planı sil')
-  await btn('Pano seçenekleri')
   await btn('Panoyu sil')
   await loc('.decision').waitFor()
   await loc('.drawer').screenshot({ path: 'test-results/delete-confirmation.png', animations: 'disabled' })
@@ -304,7 +309,7 @@ try {
   assert.equal((await storage()).board, null)
   assert.equal((await storage()).archives.length, 2)
   await click('.archive-link')
-  assert.equal(await loc('.menu details>summary').count(), 2)
+  assert.equal(await loc('.archives > details > summary').count(), 2)
   const prior = await storage()
   const oldBoard = prior.archives[0]
   delete oldBoard.start

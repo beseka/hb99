@@ -1,0 +1,154 @@
+.public-width {
+  width: min(var(--measure), 88%);
+  margin-inline: auto;
+}
+html {
+  scroll-padding-top: 88px;
+}
+.landing-head {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: #fbf8f2;
+  border-bottom: 1px solid #25190516;
+}
+.landing-head .public-width,
+.links,
+.access {
+  display: flex;
+  align-items: center;
+}
+.landing-head .public-width {
+  justify-content: space-between;
+  min-height: 80px;
+  gap: 24px;
+}
+.links,
+.access {
+  gap: 32px;
+  font-size: 14px;
+  font-weight: 510;
+  letter-spacing: -0.016em;
+}
+.links {
+  color: #46433d;
+}
+.links a:hover,
+.access > a:first-child:hover {
+  color: var(--red);
+}
+.access {
+  gap: 24px;
+}
+.access .public-cta {
+  min-height: 40px;
+  padding: 0 17px;
+  font-size: 14px;
+  gap: 12px;
+}
+@media (max-width: 1120px) {
+  .public-width {
+    width: 91%;
+  }
+  .links {
+    gap: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .links {
+    display: none;
+  }
+  .access {
+    gap: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .public-width {
+    width: calc(100% - 36px);
+  }
+  .landing-head .public-width {
+    min-height: 64px;
+    gap: 10px;
+  }
+  .access {
+    font-size: 13px;
+  }
+  .access .public-cta {
+    min-height: 34px;
+    font-size: 12.5px;
+    padding: 0 11px;
+  }
+  .access svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .public-width {
+    width: calc(100% - 26px);
+  }
+  .access {
+    gap: 10px;
+  }
+  .access .public-cta {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+.mobile-menu {
+  display: none;
+  position: relative;
+}
+.mobile-menu summary {
+  list-style: none;
+  font-size: 21px;
+  padding: 6px;
+  cursor: pointer;
+}
+.mobile-menu nav {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  background: #fffdf8;
+  border-radius: 14px;
+  box-shadow: 0 5px 24px #35291622;
+  width: 190px;
+  padding: 10px;
+}
+.mobile-menu nav a {
+  display: block;
+  padding: 12px;
+  font-size: 14px;
+}
+.landing :focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 4px;
+}
+@media (max-width: 900px) {
+  .mobile-menu {
+    display: block;
+    order: -1;
+  }
+  .landing-head .public-width {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .landing-head .access {
+    margin-left: auto;
+  }
+}
+@media (max-width: 390px) {
+  .landing-head .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .landing-head .access {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1140px) {
+  .links .example-link {
+    display: none;
+  }
+}
