@@ -631,7 +631,7 @@ export default function Setup({
                     Ücretsiz planda tek pano var. Devam edersen “{current.name}”{' '}
                     {current.sample
                       ? 'örnek panosu değiştirilecek.'
-                      : 'panosu kayıtlarıyla birlikte 30 gün arşivde kalacak, ardından kalıcı olarak silinecek.'}
+                      : 'panosu kayıtlarıyla birlikte arşive taşınacak; istediğin zaman Pano yönetiminden geri yükleyebilir veya silebilirsin.'}
                   </p>
                   <label className="toggle">
                     <input type="checkbox" checked={confirmed} onChange={() => consent(!confirmed)} />

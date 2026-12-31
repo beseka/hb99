@@ -14,10 +14,12 @@ export type Database = {
         Returns: Json
       }
       create_board: { Args: { p_payload: Json; p_replace_existing?: boolean }; Returns: Json }
+      delete_archive: { Args: { p_board_id: string }; Returns: Json }
       get_archives: { Args: Record<never, never>; Returns: Json }
       get_board: { Args: { p_board_id?: string }; Returns: Json }
       pull_changes: { Args: { p_since?: string }; Returns: Json }
       push_changes: { Args: { p_changes: Json }; Returns: Json }
+      restore_archive: { Args: { p_board_id: string }; Returns: Json }
       set_log: {
         Args: {
           p_action_id: string

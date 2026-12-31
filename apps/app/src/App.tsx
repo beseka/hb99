@@ -63,12 +63,14 @@ import { claimPendingIntent, consumePendingIntent, useAuth } from './auth/AuthCo
 import {
   ActiveBoardChanged,
   createBoardRemote,
+  deleteArchiveRemote,
   findImportableLocalBoard,
   loadCachedUserData,
   markLocalBoardImported,
   queueAndSyncBoardDelete,
   queueAndSyncBoardDiff,
   queueAndSyncProfile,
+  restoreArchiveRemote,
   sessionProfile,
   syncWithServer,
   SyncConflict,
@@ -1035,7 +1037,7 @@ function Workspace() {
                               (ask === 'archive' ? (
                                 <Confirmation
                                   title="Pano arşivlensin mi?"
-                                  description="Panonu 30 gün boyunca Pano yönetiminden inceleyebilirsin. Ardından pano ve kayıtları kalıcı olarak silinir."
+                                  description="Panonu istediğin zaman Pano yönetiminden inceleyebilir, geri yükleyebilir veya kalıcı olarak silebilirsin."
                                   action="Arşive taşı"
                                   onCancel={() => confirm(null)}
                                   onConfirm={() => {
@@ -1415,7 +1417,58 @@ function Workspace() {
               }}
             />
           )}
-          {archives.length > 0 && <Archives archives={archives} />}
+          {archives.length > 0 && (
+            <Archives
+              archives={archives}
+              hasActive={Boolean(board && !board.sample)}
+              onRestore={async (target) => {
+                if (hasBackend && user) {
+                  if (!target.id) return
+                  try {
+                    notify('Arşiv geri yükleniyor…', 'info')
+                    const res = await restoreArchiveRemote(user.id, target.id)
+                    set({ ...liveData.current, board: res.board, archives: res.archives })
+                    close()
+                    go(1)
+                    saved('Pano geri yüklendi.')
+                  } catch (err) {
+                    saveFailed(err)
+                  }
+                } else {
+                  const nextArchives = [
+                    ...(board && !board.sample ? [board] : []),
+                    ...archives.filter((b) => b !== target && b.id !== target.id),
+                  ]
+                  set({ ...liveData.current, board: target, archives: nextArchives })
+                  close()
+                  go(1)
+                  notify('Pano geri yüklendi.')
+                }
+              }}
+              onDelete={async (target) => {
+                if (hasBackend && user) {
+                  if (!target.id) return
+                  try {
+                    notify('Arşiv siliniyor…', 'info')
+                    await deleteArchiveRemote(user.id, target.id)
+                    set({
+                      ...liveData.current,
+                      archives: (liveData.current.archives ?? []).filter((b) => b.id !== target.id),
+                    })
+                    saved('Arşiv silindi.')
+                  } catch (err) {
+                    saveFailed(err)
+                  }
+                } else {
+                  set({
+                    ...liveData.current,
+                    archives: archives.filter((b) => b !== target && b.id !== target.id),
+                  })
+                  notify('Arşiv silindi.')
+                }
+              }}
+            />
+          )}
         </Drawer>
       )}
       {panel?.kind === 'import' && importCandidate && user && (

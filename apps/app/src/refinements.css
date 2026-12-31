@@ -948,6 +948,20 @@
 .archives summary {
   gap: 8px;
 }
+.archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.archive-actions button {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.archive-actions button svg {
+  width: 14px;
+  height: 14px;
+}
 .app:is([data-theme='night'], [data-theme='mono']) :is(.drawer, .toast, .drop, #mobile-tools) {
   box-shadow:
     0 0 0 1px var(--line),

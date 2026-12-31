@@ -574,6 +574,68 @@ export async function queueAndSyncBoardDelete(
   await flush(userId)
 }
 
+export async function restoreArchiveRemote(
+  userId: string,
+  boardId: string,
+): Promise<{ board: Board; archives: Board[] }> {
+  const client = supabase
+  if (!client) throw new Error('Backend yapılandırılmamış.')
+  if (!navigator.onLine) throw new Error('Arşivi geri yüklemek için bağlantı gerekiyor.')
+  return ordered(userId, async () => {
+    const conflicts = await pushPending(userId)
+    if (conflicts.length) {
+      window.dispatchEvent(new CustomEvent('mandala-conflict', { detail: { userId, reasons: conflicts } }))
+      throw new SyncConflict()
+    }
+    await checkSession(userId)
+    const { data, error } = await client.schema('api').rpc('restore_archive', { p_board_id: boardId })
+    if (error || !data) throw error ?? new Error('Arşiv geri yüklenemedi.')
+    const restored = data as unknown as Board
+    const { data: archiveJson } = await client.schema('api').rpc('get_archives', {})
+    const archives = (archiveJson ?? []) as unknown as Board[]
+    await ordered('cache-' + userId, async () => {
+      const snap = await readSnapshot(userId)
+      await writeSnapshot({
+        user_id: userId,
+        last_sync_at: new Date().toISOString(),
+        profile: snap?.profile ?? {
+          name: 'Kullanıcı',
+          avatar: '',
+          monday: true,
+          motion: true,
+          appearance: 'ink',
+        },
+        board: restored,
+        archives,
+        reminder_settings: snap?.reminder_settings ?? DEFAULT_REMINDERS,
+      })
+    })
+    return { board: restored, archives }
+  })
+}
+
+export async function deleteArchiveRemote(userId: string, boardId: string): Promise<void> {
+  const client = supabase
+  if (!client) throw new Error('Backend yapılandırılmamış.')
+  if (!navigator.onLine) throw new Error('Arşivi silmek için bağlantı gerekiyor.')
+  await ordered(userId, async () => {
+    await checkSession(userId)
+    const { error } = await client.schema('api').rpc('delete_archive', { p_board_id: boardId })
+    if (error) throw error
+    await ordered('cache-' + userId, async () => {
+      const snap = await readSnapshot(userId)
+      if (!snap) return
+      const nextArchives = ((snap.archives ?? []) as Board[]).filter((b) => b.id !== boardId)
+      await writeSnapshot({ ...snap, archives: nextArchives })
+    })
+    try {
+      localStorage.removeItem('mandala-days-' + boardId)
+    } catch {
+      /* unavailable */
+    }
+  })
+}
+
 export async function saveReminderSettings(userId: string, settings: ReminderSettings): Promise<void> {
   const ts = nextClientTs()
   let hasChanges = false
