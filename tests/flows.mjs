@@ -28,6 +28,15 @@ try {
     new URL('/', process.env.MANDALA_DEMO_URL || process.env.MANDALA_URL || 'http://127.0.0.1:5174/').href,
   )
   await loc('.overview').waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  for (const width of [320, 325, 339, 340, 375]) {
+    await p.setViewportSize({ width, height: 800 })
+    const brand = await loc('.mast .brand').boundingBox()
+    const tools = await loc('.mast .tools').boundingBox()
+    assert.ok(brand && tools && brand.x + brand.width <= tools.x + 1, 'Header overlap at ' + width)
+    assert.ok(Math.abs(brand.y + brand.height / 2 - tools.y - tools.height / 2) < 16, 'Header wrap at ' + width)
+  }
+  await p.setViewportSize({ width: 1366, height: 850 })
   assert.equal(await loc('.open-card').count(), 1)
   assert.equal(await loc('select').count(), 0)
   await btn('Tema')

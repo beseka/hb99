@@ -38,13 +38,36 @@ try {
   assert.ok(!html.includes('mandala-v2'))
   assert.ok(html.includes('<title>Mandala Up — Mandala Chart'))
   assert.ok(html.includes('rel="canonical" href="' + web + '/"'))
-  assert.ok((await readFile('apps/web/dist/robots.txt', 'utf8')).includes(web + '/sitemap.xml'))
+  for (const site of ['app', 'web']) {
+    const config = JSON.parse(await readFile('apps/' + site + '/vercel.json', 'utf8'))
+    assert.equal(config.outputDirectory, 'dist')
+    const robots = await readFile('apps/' + site + '/dist/robots.txt', 'utf8')
+    assert.match(robots, /^User-agent: \*\s+Allow: \/\s*$/m)
+    if (site === 'web') assert.ok(robots.includes('Sitemap: ' + web + '/sitemap.xml'))
+    else {
+      assert.doesNotMatch(robots, /Sitemap:/i)
+      assert.ok(config.headers.some(rule => rule.source === '/(.*)' &&
+        rule.headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex')))
+      assert.match(await readFile('apps/app/dist/index.html', 'utf8'), /name="robots" content="noindex"/)
+    }
+  }
   const sitemap = await readFile('apps/web/dist/sitemap.xml', 'utf8')
-  assert.ok(sitemap.includes('<loc>' + web + '/</loc>'))
-  for (const [, url] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+  const urls = await page.evaluate(xml => {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml')
+    if (doc.documentElement.localName !== 'urlset') throw Error('Invalid sitemap XML')
+    return [...doc.querySelectorAll('url > loc')].map(loc => loc.textContent)
+  }, sitemap)
+  assert.equal(new Set(urls).size, urls.length)
+  for (const path of ['/', '/blog/', '/gizlilik/', '/kullanim/']) assert.ok(urls.includes(web + path))
+  const { readdir } = await import('node:fs/promises')
+  for (const entry of await readdir('apps/web/dist/blog', { withFileTypes: true })) {
+    if (entry.isDirectory()) assert.ok(urls.includes(web + '/blog/' + entry.name + '/'), entry.name)
+  }
+  for (const url of urls) {
     const target = new URL(url)
     assert.equal(target.origin, web)
     const content = await readFile('apps/web/dist' + target.pathname + 'index.html', 'utf8')
+    assert.doesNotMatch(content, /name="robots" content="[^"]*noindex/i)
     assert.ok(content.includes('rel="canonical" href="' + url + '"'), url)
     assert.ok(content.includes('property="og:site_name" content="Mandala Up"'), url)
     assert.ok(content.includes('property="og:image" content="' + web + '/og.jpg"'), url)

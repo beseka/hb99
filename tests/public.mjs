@@ -198,9 +198,12 @@ try {
     await click('.landing-head .wordmark')
     await p.waitForURL(new URL(web).href)
   }
-  for (const width of [320, 680, 768, 912, 1121]) {
+  for (const width of [320, 421, 441, 680, 768, 912, 991, 1001, 1121, 1201, 1241]) {
     await p.setViewportSize({ width, height: 840 })
     await visible()
+    const header = p.locator('.landing-head .public-width')
+    assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'Header width ' + width)
+    assert.equal((await header.locator('.wordmark').innerText()).trim(), 'Mandala Up')
   }
   await p.setViewportSize({ width: 390, height: 844 })
   await visit('/giris')

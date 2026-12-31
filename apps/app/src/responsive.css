@@ -714,6 +714,11 @@ details p {
     width: 29px;
   }
 }
+@media (max-width: 339px) {
+  .mast .brand svg {
+    display: none;
+  }
+}
 @media (max-width: 380px) {
   .quick .text svg,
   .quick .pill,

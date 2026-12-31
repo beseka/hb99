@@ -129,7 +129,7 @@ export const posts: readonly BlogPost[] = [
     ],
     related: ['shohei-ohtani-hedef-tablosu-ve-harada-metodu', 'ohtani-sans-sistemi-nedir'],
     cta: {
-      title: 'Kendi Mandala panonu 2 dakikada kur',
+      title: 'Mandala Up ile panonu 2 dakikada kur',
       text: 'Kağıt-kalemle uğraşmadan 9×9 panonu oluştur, günlük ve haftalık eylemlerini tek ekrandan takip et.',
       button: 'Ücretsiz panonu oluştur',
       href: '/kurulum?basla=1',
