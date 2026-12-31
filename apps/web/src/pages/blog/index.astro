@@ -1,0 +1,182 @@
+---
+import { ArrowRight, ArrowUpRight, Clock3 } from 'lucide-react'
+import { origin } from '@mandala/config'
+import { Brand } from '@mandala/ui'
+import PublicHeader from '../../PublicHeader.astro'
+import { appUrl } from '../../links'
+import { formatTurkishDate, posts } from '../../blog'
+import '@mandala/ui/base.css'
+import '@mandala/ui/brand.css'
+import '../../blog.css'
+
+const web = origin(import.meta.env.PUBLIC_WEB_URL, import.meta.env.PROD, 'web')
+const pageUrl = web + '/blog/'
+const title = 'Blog · Mandala — Mandala Chart, Harada Metodu ve Hedef Planlama'
+const description =
+  'Mandala Chart nedir, nasıl kullanılır? Shohei Ohtani’nin hedef tablosu, Şans (Un) sistemi, Harada Metodu, Kaizen ve sürdürülebilir hedef takibi rehberleri.'
+const ogImage = web + '/og.jpg'
+const operator = import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
+const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
+const [featured, ...rest] = posts
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Mandala Blog',
+    description,
+    url: pageUrl,
+    inLanguage: 'tr',
+    blogPost: posts.map((post) => ({
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.description,
+      url: web + '/blog/' + post.slug + '/',
+      datePublished: post.publishedAt,
+      dateModified: post.updatedAt,
+      inLanguage: 'tr',
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Ana sayfa', item: web + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: pageUrl },
+    ],
+  },
+]
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#faf7f0" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="apple-touch-icon" href="/mark-180.png" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Mandala Blog — Hedef planlama rehberleri" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <title>{title}</title>
+  </head>
+  <body class="landing blog-page">
+    <a class="skip-link" href="#icerik">İçeriğe geç</a>
+    <PublicHeader />
+    <main id="icerik" class="blog-main">
+      <section class="blog-cover">
+        <span class="blog-kicker">Mandala Blog</span>
+        <h1>
+          Hedef planlama ve <em>Japon metotları.</em>
+        </h1>
+        <p>
+          Mandala Chart nasıl kurulur, Shohei Ohtani’nin 64 adımlı hedef tablosu ve Şans (Un) sistemi nasıl
+          çalışır, sürdürülebilir günlük rutin nasıl inşa edilir?
+        </p>
+      </section>
+
+      <article class="blog-featured">
+        <div>
+          <span class="blog-kicker">{featured.category} · Başlangıç rehberi</span>
+          <h2>
+            <a href={'/blog/' + featured.slug + '/'}>{featured.title}</a>
+          </h2>
+          <p>{featured.lead}</p>
+          <div class="blog-featured-actions">
+            <a class="public-cta" href={'/blog/' + featured.slug + '/'}>
+              Rehberi oku <ArrowRight />
+            </a>
+            <div class="blog-meta">
+              <span>
+                <Clock3 />
+                {featured.readingMinutes} dk okuma
+              </span>
+              <span>{formatTurkishDate(featured.publishedAt)}</span>
+            </div>
+          </div>
+        </div>
+        {featured.sections[0]?.grid && (
+          <figure class="blog-diagram">
+            <div class="blog-matrix" aria-label={featured.sections[0].grid.caption}>
+              {featured.sections[0].grid.items.slice(0, 4).map((item) => <div>{item}</div>)}
+              <div class="center">{featured.sections[0].grid.center}</div>
+              {featured.sections[0].grid.items.slice(4).map((item) => <div>{item}</div>)}
+            </div>
+            <figcaption>{featured.sections[0].grid.caption}</figcaption>
+          </figure>
+        )}
+      </article>
+
+      <section class="blog-grid" aria-label="Tüm yazılar">
+        {rest.map((post) => (
+          <article class="blog-card">
+            <div>
+              <div class="blog-meta">
+                <span class="blog-kicker">{post.category}</span>
+                <span>
+                  <Clock3 />
+                  {post.readingMinutes} dk okuma
+                </span>
+              </div>
+              <h2>
+                <a href={'/blog/' + post.slug + '/'}>{post.title}</a>
+              </h2>
+              <p>{post.description}</p>
+            </div>
+            <a class="blog-card-link" href={'/blog/' + post.slug + '/'}>
+              Yazıyı oku <ArrowRight />
+            </a>
+          </article>
+        ))}
+      </section>
+
+      <section class="blog-cta-band">
+        <div>
+          <h2>Okuduklarını kendi panonda dene.</h2>
+          <p>
+            Hesap açmadan örnek panoyu inceleyebilir veya tek bir hedef ve tek bir eylemle kendi Mandala
+            panonu kurabilirsin.
+          </p>
+        </div>
+        <div class="blog-cta-buttons">
+          <a class="public-cta" href={appUrl + '/kurulum?basla=1'}>
+            Ücretsiz başla <ArrowRight />
+          </a>
+          <a class="public-cta outline" href="/#ornek">
+            Örnek panoyu gör
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="blog-footer">
+      <Brand />
+      <a href={appUrl}>
+        Uygulamayı aç <ArrowUpRight />
+      </a>
+      <a href={appUrl + '/giris'}>Giriş yap</a>
+      <a href="/#sss">Sık sorulanlar</a>
+      <a href="/blog/">Blog</a>
+      {support && <a href={'mailto:' + support}>İletişim</a>}
+      <div class="blog-footer-meta">
+        <span>© {new Date().getFullYear()} {operator || 'Mandala'}</span>
+        <a href="/gizlilik/">Gizlilik</a>
+        <a href="/kullanim/">Kullanıcı sözleşmesi</a>
+      </div>
+    </footer>
+  </body>
+</html>

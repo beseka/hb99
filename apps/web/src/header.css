@@ -31,9 +31,15 @@ html {
   letter-spacing: -0.016em;
 }
 .links {
+  gap: 26px;
   color: #46433d;
 }
+.links a {
+  white-space: nowrap;
+}
 .links a:hover,
+.links a[aria-current='page'],
+.mobile-menu nav a[aria-current='page'],
 .access > a:first-child:hover {
   color: var(--red);
 }
@@ -51,7 +57,7 @@ html {
     width: 91%;
   }
   .links {
-    gap: 18px;
+    gap: 16px;
   }
 }
 @media (max-width: 900px) {

@@ -12,6 +12,7 @@ const links = [
   ['sss', 'Sık sorulanlar'],
 ]
 const home = Astro.url.pathname === '/' ? '' : '/'
+const onBlog = Astro.url.pathname.startsWith('/blog')
 ---
 <header class="landing-head">
   <div class="public-width">
@@ -20,10 +21,12 @@ const home = Astro.url.pathname === '/' ? '' : '/'
       <summary aria-label="Menü">☰</summary>
       <nav>
         {links.map(([id, text]) => <a href={home + '#' + id}>{text}</a>)}
+        <a href="/blog/" aria-current={onBlog ? 'page' : undefined}>Blog</a>
       </nav>
     </details>
     <nav class="links">
       {links.map(([id, text]) => <a class:list={{'example-link': id === 'ornek'}} href={home + '#' + id}>{text}</a>)}
+      <a href="/blog/" aria-current={onBlog ? 'page' : undefined}>Blog</a>
     </nav>
     <div class="access">
       <a href={appUrl + '/giris'}>Giriş yap</a>

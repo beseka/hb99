@@ -1,0 +1,288 @@
+---
+import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Plus } from 'lucide-react'
+import { origin } from '@mandala/config'
+import { Brand } from '@mandala/ui'
+import PublicHeader from '../../PublicHeader.astro'
+import { appUrl } from '../../links'
+import { formatTurkishDate, getPost, posts, type BlogPost } from '../../blog'
+import '@mandala/ui/base.css'
+import '@mandala/ui/brand.css'
+import '../../blog.css'
+
+export function getStaticPaths() {
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }))
+}
+
+const { post } = Astro.props as { post: BlogPost }
+const web = origin(import.meta.env.PUBLIC_WEB_URL, import.meta.env.PROD, 'web')
+const pageUrl = web + '/blog/' + post.slug + '/'
+const ogImage = web + '/og.jpg'
+const operator = import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
+const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
+const relatedPosts = post.related.map((slug) => getPost(slug)).filter((p): p is BlogPost => Boolean(p))
+const ctaHref = post.cta.href.startsWith('/#') ? post.cta.href : appUrl + post.cta.href
+
+const structuredData: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.description,
+    url: pageUrl,
+    mainEntityOfPage: pageUrl,
+    image: ogImage,
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt,
+    inLanguage: 'tr',
+    keywords: post.keywords.join(', '),
+    articleSection: post.category,
+    author: { '@type': 'Organization', name: operator || 'Mandala', url: web + '/' },
+    publisher: {
+      '@type': 'Organization',
+      name: operator || 'Mandala',
+      url: web + '/',
+      logo: { '@type': 'ImageObject', url: web + '/mark-180.png' },
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Ana sayfa', item: web + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: web + '/blog/' },
+      { '@type': 'ListItem', position: 3, name: post.title, item: pageUrl },
+    ],
+  },
+]
+if (post.faq.length) {
+  structuredData.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: post.faq.map(([name, text]) => ({
+      '@type': 'Question',
+      name,
+      acceptedAnswer: { '@type': 'Answer', text },
+    })),
+  })
+}
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#faf7f0" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="apple-touch-icon" href="/mark-180.png" />
+    <meta name="description" content={post.description} />
+    <meta name="keywords" content={post.keywords.join(', ')} />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:title" content={post.metaTitle + ' · Mandala'} />
+    <meta property="og:description" content={post.description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={post.title} />
+    <meta property="article:published_time" content={post.publishedAt} />
+    <meta property="article:modified_time" content={post.updatedAt} />
+    <meta property="article:section" content={post.category} />
+    {post.keywords.map((tag) => <meta property="article:tag" content={tag} />)}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={post.metaTitle + ' · Mandala'} />
+    <meta name="twitter:description" content={post.description} />
+    <meta name="twitter:image" content={ogImage} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <title>{post.metaTitle} · Mandala Blog</title>
+  </head>
+  <body class="landing blog-page">
+    <a class="skip-link" href="#icerik">İçeriğe geç</a>
+    <PublicHeader />
+    <main id="icerik" class="blog-main">
+      <nav class="blog-crumb" aria-label="Sayfa yolu">
+        <a href="/">Ana sayfa</a>
+        <ChevronRight aria-hidden="true" />
+        <a href="/blog/">Blog</a>
+        <ChevronRight aria-hidden="true" />
+        <span>{post.category}</span>
+      </nav>
+
+      <header class:list={['blog-cover', { ink: post.cover === 'ink' }]}>
+        <span class="blog-kicker">{post.category}</span>
+        <h1>{post.title}</h1>
+        <div class="blog-meta">
+          <span>
+            <CalendarDays />
+            <time datetime={post.publishedAt}>{formatTurkishDate(post.publishedAt)}</time>
+          </span>
+          <span>
+            <Clock3 />
+            {post.readingMinutes} dk okuma
+          </span>
+        </div>
+      </header>
+
+      <div class="blog-article-shell">
+        <article class="blog-article">
+          <p class="blog-lead">{post.lead}</p>
+
+          {post.sections.map((section, i) => (
+            <section class="blog-section" id={section.id}>
+              <span class="blog-section-num" aria-hidden="true">
+                0{i + 1}
+              </span>
+              <div>
+                <h2>{section.heading}</h2>
+                {section.paragraphs.map((text) => <p>{text}</p>)}
+                {section.bullets && (
+                  <ul class="blog-list">
+                    {section.bullets.map((item) => <li>{item}</li>)}
+                  </ul>
+                )}
+                {section.grid && (
+                  <figure class="blog-diagram">
+                    <div class="blog-matrix" aria-label={section.grid.caption}>
+                      {section.grid.items.slice(0, 4).map((item) => <div>{item}</div>)}
+                      <div class="center">{section.grid.center}</div>
+                      {section.grid.items.slice(4).map((item) => <div>{item}</div>)}
+                    </div>
+                    <figcaption>{section.grid.caption}</figcaption>
+                  </figure>
+                )}
+                {section.table && (
+                  <div class="blog-table-wrap">
+                    <table class="blog-table">
+                      <thead>
+                        <tr>
+                          {section.table.headers.map((header) => <th>{header}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {section.table.rows.map((row) => (
+                          <tr>
+                            {row.map((cell, ci) => (ci === 0 ? <td><strong>{cell}</strong></td> : <td>{cell}</td>))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {section.callout && (
+                  <aside class="blog-callout">
+                    <strong>{section.callout.title}</strong>
+                    <p>{section.callout.text}</p>
+                  </aside>
+                )}
+              </div>
+            </section>
+          ))}
+
+          {post.faq.length > 0 && (
+            <section class="blog-faq" id="sik-sorulanlar">
+              <h2>Sık sorulan sorular</h2>
+              {post.faq.map(([question, answer]) => (
+                <details name="blog-faq">
+                  <summary>
+                    {question}
+                    <Plus />
+                  </summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </section>
+          )}
+
+          <section class="blog-cta-band">
+            <div>
+              <h2>{post.cta.title}</h2>
+              <p>{post.cta.text}</p>
+            </div>
+            <div class="blog-cta-buttons">
+              <a class="public-cta" href={ctaHref}>
+                {post.cta.button} <ArrowRight />
+              </a>
+            </div>
+          </section>
+        </article>
+
+        <aside class="blog-toc" aria-label="İçindekiler">
+          <h2>İçindekiler</h2>
+          <ol>
+            {post.sections.map((section, i) => (
+              <li>
+                <a href={'#' + section.id}>
+                  <span>0{i + 1}</span>
+                  {section.heading}
+                </a>
+              </li>
+            ))}
+            {post.faq.length > 0 && (
+              <li>
+                <a href="#sik-sorulanlar">
+                  <span>0{post.sections.length + 1}</span>
+                  Sık sorulan sorular
+                </a>
+              </li>
+            )}
+          </ol>
+          <div class="blog-toc-cta">
+            <p>Kendi 9×9 Mandala panonu ücretsiz oluştur ve günlük adımlarını izle.</p>
+            <a class="public-cta dark" href={appUrl + '/kurulum?basla=1'}>
+              Ücretsiz başla <ArrowRight />
+            </a>
+          </div>
+        </aside>
+      </div>
+
+      {relatedPosts.length > 0 && (
+        <section class="blog-related" aria-label="İlgili yazılar">
+          <h2>İlgili yazılar</h2>
+          <div class="blog-grid">
+            {relatedPosts.map((item) => (
+              <article class="blog-card">
+                <div>
+                  <div class="blog-meta">
+                    <span class="blog-kicker">{item.category}</span>
+                    <span>
+                      <Clock3 />
+                      {item.readingMinutes} dk okuma
+                    </span>
+                  </div>
+                  <h3>
+                    <a href={'/blog/' + item.slug + '/'}>{item.title}</a>
+                  </h3>
+                  <p>{item.description}</p>
+                </div>
+                <a class="blog-card-link" href={'/blog/' + item.slug + '/'}>
+                  Yazıyı oku <ArrowRight />
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+
+    <footer class="blog-footer">
+      <Brand />
+      <a href={appUrl}>
+        Uygulamayı aç <ArrowUpRight />
+      </a>
+      <a href={appUrl + '/giris'}>Giriş yap</a>
+      <a href="/#sss">Sık sorulanlar</a>
+      <a href="/blog/">Blog</a>
+      {support && <a href={'mailto:' + support}>İletişim</a>}
+      <div class="blog-footer-meta">
+        <span>© {new Date().getFullYear()} {operator || 'Mandala'}</span>
+        <a href="/gizlilik/">Gizlilik</a>
+        <a href="/kullanim/">Kullanıcı sözleşmesi</a>
+      </div>
+    </footer>
+  </body>
+</html>
