@@ -1,5 +1,6 @@
 import { downloadBlob } from './download'
 import { hasBackend } from './lib/supabase'
+import { checkAdminAccess } from './admin/access'
 import { themes } from '@mandala/content'
 import { AvatarCrop } from './AvatarCrop'
 import { Preferences } from './Preferences'
@@ -27,6 +28,7 @@ import {
   LogOut,
   PencilLine,
   SlidersHorizontal,
+  ShieldCheck,
   Trash2,
   UserRound,
   Bell,
@@ -630,6 +632,18 @@ export function Settings({
   isAuthenticated?: boolean
 }) {
   const { user } = useAuth()
+  const [adminId, setAdminId] = useState<string>()
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    void checkAdminAccess().then(({ access }) => {
+      if (active) setAdminId(access === 'ok' ? userId : undefined)
+    })
+    return () => {
+      active = false
+    }
+  }, [userId])
   const [syncInfo, info] = useState('')
   useEffect(() => {
     if (!user) return
@@ -705,7 +719,7 @@ export function Settings({
           </>
         }
       >
-        <Preferences apply={refreshDisplay} />
+        <Preferences apply={refreshDisplay} close={close} />
         <h3>Animasyonlar</h3>
         <label className="toggle">
           <input type="checkbox" checked={p.motion} onChange={() => save({ motion: !p.motion })} />
@@ -938,6 +952,13 @@ export function Settings({
       )}
       {err && <p role="alert">{err}</p>}
       <div className="menu settings-links">
+        {userId && adminId === userId && (
+          <button onClick={() => location.assign('/admin')}>
+            <ShieldCheck />
+            Yönetim paneli
+            <ChevronRight />
+          </button>
+        )}
         <button onClick={() => change('security')}>
           <UserRound />
           Hesap ve güvenlik

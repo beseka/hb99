@@ -45,6 +45,7 @@ Tanıtım sitesinde statik dosya sunumu yeterlidir. Uygulamada dosya olarak bulu
 | Giriş, kayıt ve doğrulama | `/giris`, `/kayit`, `/eposta-dogrula`, `/hesap-hazir` |
 | Şifre yenileme | `/sifremi-unuttum`, `/sifre-baglantisi`, `/sifre-sifirla`, `/sifre-yenilendi`, `/baglanti-suresi-doldu` |
 | Kişisel uygulama | `/`, `/pano`, `/bugun`, `/analizler`, `/kurulum` |
+| Yönetim paneli | `/admin` · [Kurulum, erişim ve ölçüm tanımları](docs/yonetim.md) |
 
 Tanıtım sitesindeki eski `/app`, `/app/pano` gibi adresler ve hesap bağlantıları uygulama alan adına yönlendirilir. Uygulama da eski `/app` önekini tanır. Yerelde eski panoyu görmek için önceden kullandığınız ana makine adını ve 5174 portunu koruyun. Alan adı değişirse tarayıcı kayıtları otomatik taşınmaz.
 
@@ -93,6 +94,7 @@ Supabase devre dışıyken veriler geçerli tarayıcıdaki `localStorage` içind
 ## Doğrulama
 
 - `pnpm test` planlama, ilerleme ve kayıt testlerini çalıştırır.
+- `pnpm test:analytics` iki ayrı alan adında izin, ziyaret eşleştirme ve izni geri alma akışlarını Chrome ile sınar.
 - `pnpm test:onboarding` ayrı bir Vite sunucusunda misafir kurulumu, kayıt, Google dönüşü ve panonun korunmasını denetler. Chrome ve yerel Supabase yanıtları kullanır. Gerçek hesap oluşturmaz.
 - `pnpm test:browser` tanıtım sunucusu açıkken geçici bir yerel Vite sunucusu ve Chrome ile masaüstü, mobil, hesap akışları ve eski adresleri sınar. Adresleri `MANDALA_URL` ve `MANDALA_WEB_URL` ile değiştirebilirsiniz.
 - `pnpm test:dist` derlenmiş iki siteyi geçici Chrome oturumunda yerel dosyalardan açar. Özel alan adları kullanıyorsanız derlemedeki `PUBLIC_APP_URL` ve `VITE_WEB_URL` değerlerini bu komutun ortamında da tanımlayın.

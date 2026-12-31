@@ -45,6 +45,12 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
+# Password sign-in and session refresh share the token endpoint.
+[auth.rate_limit]
+token_refresh = 30
+sign_in_sign_ups = 30
+token_verifications = 15
+
 [auth.email]
 enabled = true
 double_confirm_changes = true
@@ -69,6 +75,10 @@ content_path = "./supabase/templates/email_change.html"
 [auth.email.template.magic_link]
 subject = "Mandala güvenlik doğrulama kodun"
 content_path = "./supabase/templates/reauthentication.html"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
 
 [auth.external.google]
 enabled = true

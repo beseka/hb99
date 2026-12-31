@@ -8,6 +8,8 @@ import '@mandala/ui/brand.css'
 export function getStaticPaths() {
   return [
     { params: { bilgi: 'gizlilik' }, props: { title: 'Gizlilik', sections: [
+      ['Kullanım istatistikleri', 'Yetkili yöneticiler hesap adı, e-posta adresi, kayıt ve son giriş tarihlerini görebilir. Panodaki değişikliklerin gününü, oluşturulan pano ve tamamlanan eylem sayılarını kullanımı ölçmek için 180 gün tutarız. Raporlara hedeflerin ve notların içeriği eklenmez.'],
+      ['İsteğe bağlı ziyaret ölçümü', 'İzin verirsen tanıtım sitesi ve uygulama 90 gün geçerli ortak bir tarayıcı kimliği kullanır. Sayfa türlerini, ziyaret zamanını ve aynı tarayıcıdaki yeni hesapla eşleşmeyi 90 gün saklarız. İznini ana sayfanın altındaki veya uygulamanın görünüm ayarlarındaki Analiz tercihi ile değiştirebilirsin.'],
       ['Hesabın ve panon', 'Profilin, panon, tamamladığın eylemler ve hatırlatma tercihlerin hesabına kaydedilir. Böylece farklı cihazlarda kaldığın yerden devam edebilirsin.'],
       ['Bu cihazda kalanlar', 'Kurulum taslakların ve günlük notların yalnızca kullandığın tarayıcıda saklanır. Tarayıcı verilerini temizlersen bu kayıtlar da silinir.'],
       ['Tercihlerin', 'Profil ve ayarlar bölümünden hatırlatmaları yönetebilirsin. Hesabını silmek için Hesap ve güvenlik bölümünü açabilirsin.'],

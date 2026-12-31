@@ -18,6 +18,7 @@
     "preview": "pnpm --parallel --filter \"./apps/*\" run preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:analytics": "node tests/analytics.mjs",
     "test:onboarding": "node tests/onboarding.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:dist": "node tests/dist.mjs"

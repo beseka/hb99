@@ -9,6 +9,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_report: {
+        Args: { p_report: string; p_days?: number; p_term?: string; p_page?: number }
+        Returns: Json
+      }
       create_board: { Args: { p_payload: Json; p_replace_existing?: boolean }; Returns: Json }
       get_archives: { Args: Record<never, never>; Returns: Json }
       get_board: { Args: { p_board_id?: string }; Returns: Json }
@@ -385,7 +389,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      record_visit: { Args: { p_visitor: string; p_page: string }; Returns: undefined }
     }
     Enums: {
       appearance: 'ink' | 'night' | 'fuji' | 'forest' | 'sakura' | 'mono'

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { measure } from './lib/visits'
 import { Select } from './Plan'
 
 const defaults = {
@@ -29,7 +30,7 @@ export function disableSystemTheme() {
     return false
   }
 }
-export function Preferences({ apply }: { apply: () => void }) {
+export function Preferences({ apply, close }: { apply: () => void; close: () => void }) {
   const [value, set] = useState(preferences)
   const [error, warn] = useState(false)
   function change(next: typeof defaults) {
@@ -71,6 +72,10 @@ export function Preferences({ apply }: { apply: () => void }) {
         ))}
       </div>
       {error && <p role="alert">Tercihler kaydedilemedi.</p>}
+      {measure && <button type="button" onClick={()=>{
+        close()
+        window.dispatchEvent(new Event('mandala-analytics-edit'))
+      }}>Analiz tercihi</button>}
     </>
   )
 }

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./Brand.tsx",
     "./select": "./Select.tsx",
+    "./Visits": "./Visits.tsx",
     "./*.css": "./*.css",
     "./assets/*": "./assets/*"
   },

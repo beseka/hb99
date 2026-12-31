@@ -1,4 +1,5 @@
 import { Confirmation } from './Confirmation'
+import { useAppVisit } from './lib/visits'
 import { dashboardPaths as paths, setupPath } from '@mandala/config'
 import { useState, useEffect, useRef } from 'react'
 import {
@@ -221,6 +222,7 @@ function Workspace() {
   const redirectToBoard =
     setupRequested && !openOverview && accountState === 'ready' && !!board && !board.sample && !replacement
   const settingUp = setupRequested && !openOverview && !redirectToBoard
+  useAppVisit(settingUp ? setupPath : paths[page])
   useEffect(() => {
     if (accountState !== 'ready' || (!freeStart && !redirectToBoard)) return
     const destination = openOverview ? paths[0] : redirectToBoard ? paths[1] : setupPath

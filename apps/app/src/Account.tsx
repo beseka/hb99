@@ -1,4 +1,5 @@
 import { Confirmation } from './Confirmation'
+import { useAppVisit } from './lib/visits'
 import { Brand } from '@mandala/ui'
 import { origin, setupPath, type accountPaths } from '@mandala/config'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -160,6 +161,9 @@ export function Account({ route }: { route: Route }) {
 
   const { loading, user } = useAuth()
   const navigating = useRef(false)
+  const adminLogin = login && new URLSearchParams(location.search).get('yonetim') === '1'
+  const destination = adminLogin ? '/admin' : '/'
+  useAppVisit(loading || adminLogin ? '' : route)
   const [wait, setWait] = useState(0)
   useEffect(() => {
     if (!wait) return
@@ -175,7 +179,7 @@ export function Account({ route }: { route: Route }) {
       sessionStorage.removeItem('mandala-reset-ok')
       if (!stamp || Date.now() - stamp > 120000) location.replace('/giris')
     }
-    if ((login || signup) && user) location.replace('/')
+    if ((login || signup) && user) location.replace(destination)
   }, [loading, user])
   const [fullName, setFullName] = useState('')
   const [hadEmail] = useState(() => Boolean(sessionStorage.getItem('mandala-auth-email')))
@@ -238,12 +242,16 @@ export function Account({ route }: { route: Route }) {
       if (login) {
         const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (err) {
-          setError(localizeAuthError(err.message))
+          setError(
+            err.status === 429
+              ? 'Çok fazla giriş denemesi yapıldı. Biraz bekleyip tekrar dene.'
+              : localizeAuthError(err.message),
+          )
           return
         }
         clearAuthReason()
         redirected = true
-        location.assign('/')
+        location.assign(destination)
       } else if (signup) {
         if (password.length < 8) {
           setError('Şifre en az 8 karakter olmalı.')
@@ -327,7 +335,7 @@ export function Account({ route }: { route: Route }) {
     setBusy(true)
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: location.origin + '/' },
+      options: { redirectTo: location.origin + destination },
     })
     if (err) {
       setError(localizeAuthError(err.message))
