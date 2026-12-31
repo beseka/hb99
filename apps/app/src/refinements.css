@@ -751,8 +751,12 @@
 .app[data-compact='true'] .task-link {
   padding-block: 6px;
 }
-.app[data-large='true'] :is(p, .task-link, .cell, .text, .secondary, .primary, label, input, textarea) {
+.app[data-large='true'] :is(p, .task-link, .cell, .text, .secondary, .primary, label, input, textarea, .branch-grid button) {
   font-size: 17px;
+}
+.app[data-large='true'] :is(.primary, .secondary, .text) {
+  white-space: normal;
+  text-align: center;
 }
 .app[data-large='true'] .matrix.focused {
   min-height: 490px;

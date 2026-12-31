@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, LayoutGrid, Plus } from 'lucide-react'
 import { templates } from '@mandala/content'
 import PublicHeader from '../PublicHeader.astro'
 import { Brand } from '@mandala/ui'
-import torii from '@mandala/ui/assets/torii.jpg?url'
+import torii from '@mandala/ui/assets/torii.webp?url'
 import { Sample, Walk, Looks } from '../Landing'
 import { appUrl } from '../links'
 import '@mandala/ui/base.css'
@@ -23,30 +23,67 @@ const questions = [
   ['Başlamak için tüm panoyu doldurmalı mıyım?', 'Hayır. Bir alt hedef ve bir eylem yeterli. Kalan kareleri zamanla doldurabilirsin.'],
   ['Bir günü kaçırırsam ne olur?', 'Önceki ilerlemen korunur. Bir adımı işaretlemeyi unuttuysan Bugün ekranında o tarihi seçip kaydını ekleyebilirsin.'],
 ]
+const description =
+  'Mandala ile büyük hedefini 8 alt hedefe ve 64 küçük adıma böl. Kendi panonu oluştur, günlük eylemlerini takip et ve ilerlemeni gör.'
+const ogTitle = 'Mandala — Büyük hedefler, küçük adımlar'
+const ogDescription = 'Tek bir hedefle başla, günlük eylemlerini planla ve ilerlemeni izle.'
+const ogImage = web + '/og.jpg'
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Mandala',
+    description,
+    url: web + '/',
+    image: ogImage,
+    applicationCategory: 'ProductivityApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'tr',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'TRY' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map(([name, text]) => ({
+      '@type': 'Question',
+      name,
+      acceptedAnswer: { '@type': 'Answer', text },
+    })),
+  },
+]
 ---
 <!doctype html>
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#faf7f0" />
     <link rel="icon" href="/mark.svg" />
-    <meta name="description" content="Mandala ile büyük hedefini 8 alt hedefe ve 64 küçük adıma böl. Kendi panonu oluştur, günlük eylemlerini takip et ve ilerlemeni gör." />
-    <link rel="canonical" href={web+'/'} />
-    <meta property="og:type" content="website"/>
-    <meta property="og:locale" content="tr_TR"/>
-    <meta property="og:url" content={web+'/'}/>
-    <meta property="og:title" content="Mandala — Büyük hedefler, küçük adımlar"/>
-    <meta property="og:description" content="Tek bir hedefle başla, günlük eylemlerini planla ve ilerlemeni izle."/>
-    <meta property="og:image" content={web+'/screens/ink.jpg'}/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org','@type':'WebApplication',name:'Mandala',url:web+'/',applicationCategory:'ProductivityApplication',operatingSystem:'Web',inLanguage:'tr'})}/>
-    <title>Mandala — Büyük hedefler, küçük adımlar</title>
+    <link rel="apple-touch-icon" href="/mark-180.png" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={web + '/'} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content={web + '/'} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitle} />
+    <meta name="twitter:description" content={ogDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <title>{ogTitle}</title>
   </head>
   <body>
+    <a class="skip-link" href="#icerik">İçeriğe geç</a>
     <div class="app landing" data-theme="ink">
       <PublicHeader />
-      <main>
+      <main id="icerik">
         <section class="pitch">
           <div class="public-width">
             <h1>

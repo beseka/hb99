@@ -88,7 +88,8 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #a3a3b6;
+  color: var(--muted);
+  opacity: 0.85;
 }
 input[type='checkbox'] {
   accent-color: var(--primary);

@@ -1,5 +1,6 @@
 ---
 import { ArrowRight } from 'lucide-react'
+import { origin } from '@mandala/config'
 import PublicHeader from '../PublicHeader.astro'
 import '@mandala/ui/base.css'
 import '@mandala/ui/brand.css'
@@ -22,7 +23,12 @@ export function getStaticPaths() {
   ]
 }
 const { title, sections } = Astro.props
-const privacy = Astro.params.bilgi === "gizlilik"
+const privacy = Astro.params.bilgi === 'gizlilik'
+const web = origin(import.meta.env.PUBLIC_WEB_URL, import.meta.env.PROD, 'web')
+const pageUrl = web + '/' + Astro.params.bilgi + '/'
+const description = privacy
+  ? 'Mandala gizlilik bilgileri: hesabında ve tarayıcında saklanan veriler ve tercihler.'
+  : 'Mandala kullanıcı sözleşmesi: hesap sorumlulukları, ücretsiz plan ve arşiv kuralları.'
 const operator = import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
 const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
 ---
@@ -31,7 +37,19 @@ const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
     <link rel="icon" href="/mark.svg" />
+    <link rel="apple-touch-icon" href="/mark-180.png" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:title" content={title + ' · Mandala'} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={web + '/og.jpg'} />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{title} · Mandala</title>
   </head>
   <body class="landing">
@@ -63,11 +81,11 @@ const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
   a:hover,footer a,span {color:var(--red)}
   .cover {
     display:flex;align-items:center;min-height:clamp(190px,19vw,250px);
-    background:linear-gradient(90deg,#faf4e9 0%, #faf4e9aa 36%, transparent 65%),url('@mandala/ui/assets/summit.jpg') center 48% / cover;
+    background:linear-gradient(90deg,#faf4e9 0%, #faf4e9aa 36%, transparent 65%),url('@mandala/ui/assets/summit.webp') center 48% / cover;
     border-radius:18px;box-shadow:inset 0 0 0 1px #3f291110;
     padding:5%;
   }
-  .privacy {background-image:linear-gradient(90deg,#faf4e9 0%,transparent 60%),url('@mandala/ui/assets/ink.png')}
+  .privacy {background-image:linear-gradient(90deg,#faf4e9 0%,transparent 60%),url('@mandala/ui/assets/ink.webp')}
   h1 {font:400 clamp(46px,5vw,76px)/1.04 var(--serif);letter-spacing:-.055em;max-width:55%;text-wrap:balance}
   article {width:min(88%,790px);margin:14px auto 36px}
   section {display:grid;grid-template-columns:auto 1fr;gap:clamp(18px,3vw,42px);padding:26px 0;border-bottom:1px solid #392b1624}

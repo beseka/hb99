@@ -123,7 +123,7 @@ export function BoardView({
             </button>
           )}
           {onUseTemplate && <span className="eyebrow">Örnek pano</span>}
-          <h2>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h2>
+          <h1>{branch ? label(branch) || 'Alt hedef ' + (focus! + 1) : board.name || 'Ana hedef'}</h1>
           <div className="inline-progress">
             <Progress ratio={ratio} />
             {percent(ratio)}

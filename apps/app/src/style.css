@@ -612,6 +612,7 @@ nav + .tools {
   .create-board {
     font-size: 12px;
   }
+  .sample-page .board-title h1,
   .sample-page .board-title h2 {
     font-size: 13px;
   }
@@ -736,11 +737,16 @@ nav + .tools {
 }
 .branch-grid .line span,
 .trigger span,
+.board-title h1,
 .board-title h2 {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.board-title h1 {
+  font-size: 18px;
+  letter-spacing: -0.031em;
 }
 .branch-grid small {
   font-size: 12px;

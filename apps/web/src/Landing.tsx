@@ -124,7 +124,7 @@ export function Walk({ signup }: { signup: string }) {
           className="capture"
           href={'/screens/' + steps[step][2] + '.jpg'}
           target="_blank"
-          rel="noopener"
+          rel="noopener noreferrer"
           aria-label="Ekran görüntüsünü büyüt"
         >
           <img
@@ -176,7 +176,7 @@ export function Looks({ signup }: { signup: string }) {
                 alt={active ? name + ' temasında genel bakış' : ''}
               />
               {active ? (
-                <a href={url} target="_blank" rel="noopener" aria-label={name + ' temasını büyüt'} />
+                <a href={url} target="_blank" rel="noopener noreferrer" aria-label={name + ' temasını büyüt'} />
               ) : (
                 <button tabIndex={-1} aria-label={name + ' temasını öne getir'} onClick={() => pick(i)} />
               )}

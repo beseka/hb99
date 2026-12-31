@@ -140,3 +140,20 @@ p {
     transition: none !important;
   }
 }
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ink, #201f1b);
+  color: var(--surface, #fff);
+  font-size: 13px;
+  font-weight: 560;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}

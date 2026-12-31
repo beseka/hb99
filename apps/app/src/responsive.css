@@ -645,6 +645,7 @@ details p {
     padding: 0 4px;
     margin-bottom: 11px;
   }
+  .board-title h1,
   .board-title h2 {
     font-size: 15px;
   }

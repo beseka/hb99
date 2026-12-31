@@ -121,13 +121,20 @@ type Panel =
 
 export default function App() {
   const { loading, user } = useAuth()
-  if (loading)
+  if (loading) {
+    let theme = 'ink'
+    try {
+      theme = localStorage.getItem('mandala-auth-theme') || 'ink'
+    } catch {
+      /* ignore */
+    }
     return (
-      <div className="app session-start" role="status">
+      <div className="app session-start" data-theme={theme} role="status">
         <img src="/mark.svg" alt="Mandala" width={44} height={44} />
         Oturumun açılıyor…
       </div>
     )
+  }
   return <Workspace key={user?.id ?? 'guest'} />
 }
 
@@ -208,7 +215,7 @@ function Workspace() {
   // Avatar uploads can finish after the settings drawer closes.
   const liveData = useRef(data)
   liveData.current = data
-  const [replacement, allowReplacement] = useState(false)
+  const [replacement, allowReplacement] = useState(() => Boolean(history.state?.replacement))
   const freeStart = setupRequested && new URLSearchParams(location.search).get('basla') === '1'
   const openOverview = freeStart && !!user
   const redirectToBoard =
@@ -219,6 +226,8 @@ function Workspace() {
     const destination = openOverview ? paths[0] : redirectToBoard ? paths[1] : setupPath
     history.replaceState(null, '', destination)
     navigate(currentRoute())
+    if (redirectToBoard)
+      notify('Aktif bir panon zaten var. Yeni pano için Pano yönetimini kullanabilirsin.', 'info')
   }, [accountState, freeStart, openOverview, redirectToBoard])
   const started = useRef(false)
   useEffect(() => {
@@ -252,16 +261,22 @@ function Workspace() {
   }
 
   function go(n: number, mode?: 'setup' | 'sample' | 'template' | 'back', index = 0) {
-    allowReplacement(mode === 'setup' && !!board && !board.sample)
+    const currentBoard = liveData.current.board
+    const nextReplacement =
+      mode === 'back'
+        ? Boolean(history.state?.replacement) && !!currentBoard && !currentBoard.sample
+        : mode === 'setup' && !!currentBoard && !currentBoard.sample
+    allowReplacement(nextReplacement)
     const path = mode === 'setup' || mode === 'template' ? setupPath : paths[n]
     const url = path + (mode === 'sample' || mode === 'template' ? `?ornek=${index + 1}` : '')
-    if (mode !== 'back' && location.pathname + location.search !== url) history.pushState(null, '', url)
+    if (mode !== 'back' && location.pathname + location.search !== url)
+      history.pushState(nextReplacement ? { replacement: true } : null, '', url)
     navigate(currentRoute())
     notify('')
     close()
     setFocus(undefined)
     expand(false)
-    window.scrollTo(0, 0)
+    if (mode !== 'back') window.scrollTo(0, 0)
   }
 
   function start() {
@@ -650,13 +665,25 @@ function Workspace() {
   const chosenTheme = settingUp ? themes.find((t) => t.id === themeParam)?.id : undefined
   const appearance = chosenTheme ?? (display.system ? (dark ? 'night' : 'ink') : profile.appearance) ?? 'ink'
   useEffect(() => {
-    if (accountState !== 'ready' || !user) return
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (meta) {
+      const colors: Record<string, string> = {
+        ink: '#f8f8f6',
+        fuji: '#f7f6fb',
+        forest: '#f5f8f6',
+        sakura: '#fcf7f8',
+        night: '#10151c',
+        mono: '#000000',
+      }
+      meta.content = colors[appearance] ?? '#f8f8f6'
+    }
+    if (accountState !== 'ready' || (hasBackend && !user)) return
     try {
       localStorage.setItem('mandala-auth-theme', appearance)
     } catch {
       /* Optional device preference */
     }
-  }, [appearance, accountState, user])
+  }, [appearance, accountState, hasBackend, user])
   const personal = board && !board.sample
   const guest = hasBackend && !user
   const ready = accountState === 'ready'
@@ -670,6 +697,9 @@ function Workspace() {
       data-offline={!online || undefined}
       data-theme={appearance}
     >
+      <a className="skip-link" href="#icerik">
+        İçeriğe geç
+      </a>
       <header>
         <div className="mast">
           <button className="brand" onClick={() => go(0)} aria-label="Mandala ana sayfa">
@@ -741,7 +771,7 @@ function Workspace() {
           </div>
         </div>
       </header>
-      <main>
+      <main id="icerik">
         {!online && hasBackend && (
           <p role="status" className="offline">
             Çevrimdışısın. Bağlantı geri geldiğinde bekleyen değişiklikler eşitlenecek.

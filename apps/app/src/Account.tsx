@@ -1,7 +1,7 @@
 import { Confirmation } from './Confirmation'
 import { Brand } from '@mandala/ui'
 import { origin, setupPath, type accountPaths } from '@mandala/config'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -159,6 +159,7 @@ export function Account({ route }: { route: Route }) {
   const done = route === '/hesap-hazir' || route === '/sifre-yenilendi'
 
   const { loading, user } = useAuth()
+  const navigating = useRef(false)
   const [wait, setWait] = useState(0)
   useEffect(() => {
     if (!wait) return
@@ -166,7 +167,7 @@ export function Account({ route }: { route: Route }) {
     return () => clearTimeout(timer)
   }, [wait])
   useEffect(() => {
-    if (loading || !hasBackend) return
+    if (loading || !hasBackend || navigating.current) return
     if (route === '/sifre-sifirla' && !user) location.replace('/baglanti-suresi-doldu')
     if (route === '/hesap-hazir' && !user) location.replace('/giris')
     if (route === '/sifre-yenilendi') {
@@ -175,8 +176,9 @@ export function Account({ route }: { route: Route }) {
       if (!stamp || Date.now() - stamp > 120000) location.replace('/giris')
     }
     if ((login || signup) && user) location.replace('/')
-  }, [loading])
+  }, [loading, user])
   const [fullName, setFullName] = useState('')
+  const [hadEmail] = useState(() => Boolean(sessionStorage.getItem('mandala-auth-email')))
   const [email, setEmail] = useState(() => sessionStorage.getItem('mandala-auth-email') ?? '')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
@@ -191,6 +193,12 @@ export function Account({ route }: { route: Route }) {
     window.addEventListener('pageshow', reset)
     return () => window.removeEventListener('pageshow', reset)
   }, [])
+
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (!meta) return
+    meta.content = accountTheme === 'mono' ? '#000000' : accountTheme === 'night' ? '#10151c' : '#fffefa'
+  }, [accountTheme])
 
   document.title = title + ' · Mandala'
 
@@ -223,6 +231,8 @@ export function Account({ route }: { route: Route }) {
       setError(email ? '6 haneli doğrulama kodunu yaz.' : 'Önce e-posta adresini gir.')
       return
     }
+    let redirected = false
+    navigating.current = true
     setBusy(true)
     try {
       if (login) {
@@ -232,6 +242,7 @@ export function Account({ route }: { route: Route }) {
           return
         }
         clearAuthReason()
+        redirected = true
         location.assign('/')
       } else if (signup) {
         if (password.length < 8) {
@@ -247,8 +258,13 @@ export function Account({ route }: { route: Route }) {
           setError(localizeAuthError(err.message))
           return
         }
+        if (data.user && !data.session && !data.user.identities?.length) {
+          setError('Bu e-posta adresiyle zaten bir hesap var.')
+          return
+        }
         sessionStorage.setItem('mandala-auth-email', email.trim())
         if (data.session) clearAuthReason()
+        redirected = true
         location.assign(data.session ? (hasPendingIntent() ? '/' : '/hesap-hazir') : '/eposta-dogrula')
       } else if (verify) {
         const { error: err } = await supabase.auth.verifyOtp({
@@ -262,6 +278,7 @@ export function Account({ route }: { route: Route }) {
         }
         sessionStorage.removeItem('mandala-auth-email')
         clearAuthReason()
+        redirected = true
         location.assign(hasPendingIntent() ? '/' : '/hesap-hazir')
       } else if (route === '/sifremi-unuttum') {
         const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -272,6 +289,7 @@ export function Account({ route }: { route: Route }) {
           return
         }
         sessionStorage.setItem('mandala-auth-email', email.trim())
+        redirected = true
         location.assign('/sifre-baglantisi')
       } else if (route === '/sifre-sifirla') {
         if (password.length < 8) {
@@ -288,13 +306,16 @@ export function Account({ route }: { route: Route }) {
           return
         }
         sessionStorage.setItem('mandala-reset-ok', String(Date.now()))
+        redirected = true
         location.assign('/sifre-yenilendi')
       } else {
+        redirected = true
         location.assign(next)
       }
     } catch {
       setError('İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.')
     } finally {
+      if (!redirected) navigating.current = false
       setBusy(false)
     }
   }
@@ -351,7 +372,9 @@ export function Account({ route }: { route: Route }) {
                 />
               </label>
             )}
-            {(login || signup || route === '/sifremi-unuttum') && <Email value={email} onChange={setEmail} />}
+            {(login || signup || route === '/sifremi-unuttum' || (verify && !hadEmail)) && (
+              <Email value={email} onChange={setEmail} />
+            )}
             {(login || signup) && <Password creating={signup} value={password} onChange={setPassword} />}
             {signup && (
               <small className="pass-tip" aria-live="polite">
@@ -397,7 +420,7 @@ export function Account({ route }: { route: Route }) {
           </form>
           {(signup || login) && (
             <p className="alternative">
-              Hesap oluşturarak{' '}
+              {login ? 'Devam ederek ' : 'Hesap oluşturarak '}
               <a href={webUrl + '/kullanim/'} target="_blank" rel="noopener noreferrer">
                 Kullanıcı sözleşmesini
               </a>{' '}

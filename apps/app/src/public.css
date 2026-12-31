@@ -22,7 +22,7 @@
   min-width: 0;
 }
 .auth-art {
-  background: #f4e5cc url('@mandala/ui/assets/torii.jpg') center / cover no-repeat;
+  background: #f4e5cc url('@mandala/ui/assets/torii.webp') center / cover no-repeat;
 }
 .auth-content {
   width: min(100%, 411px);
@@ -56,7 +56,7 @@
   font-size: 15px;
 }
 .auth-content form input::placeholder {
-  color: #96948c;
+  color: #6d6b64;
 }
 .auth-content form input:focus-visible {
   outline: 0;
@@ -241,8 +241,14 @@
     min-height: clamp(92px, 28vw, 135px);
     padding-left: 24px;
     margin-inline: -24px;
-    background: var(--warm) url('@mandala/ui/assets/summit.jpg') center 38% / cover no-repeat;
+    background: var(--warm) url('@mandala/ui/assets/summit.webp') center 38% / cover no-repeat;
     border-bottom: 1px solid #28221913;
+  }
+  .account-page:is([data-theme='night'], [data-theme='mono']) .account-left > .wordmark {
+    background:
+      linear-gradient(90deg, var(--paper) 22%, transparent 100%),
+      var(--hero) center / cover no-repeat;
+    border-bottom-color: var(--line);
   }
   .account-left > .wordmark img {
     width: 26px;
@@ -267,10 +273,20 @@
   background: var(--primary);
   color: var(--on-accent) !important;
 }
+.account-page:is([data-theme='night'], [data-theme='mono']) .public-cta:hover {
+  filter: brightness(0.92);
+}
 .account-page:is([data-theme='night'], [data-theme='mono']) input:not([type='checkbox']) {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
+}
+.account-page:is([data-theme='night'], [data-theme='mono']) input:not([type='checkbox']):focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--light);
+}
+.account-page:is([data-theme='night'], [data-theme='mono']) input::placeholder {
+  color: var(--muted);
 }
 .account-page[data-theme='mono'] .wordmark img {
   filter: brightness(0) invert(1);

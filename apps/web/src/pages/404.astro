@@ -1,8 +1,55 @@
 ---
-import {Brand} from '@mandala/ui'
+import { ArrowRight } from 'lucide-react'
+import { Brand } from '@mandala/ui'
 import '@mandala/ui/base.css'
 import '@mandala/ui/brand.css'
 ---
-<html lang="tr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Sayfa bulunamadı · Mandala</title></head>
-<body class="landing"><main><Brand/><h1>Sayfa bulunamadı.</h1><p>Bu bağlantı değişmiş olabilir.</p><a href="/">Ana sayfaya dön →</a></main></body></html>
-<style>main{max-width:660px;margin:15vh auto;padding:24px}h1{margin:36px 0 12px}p{margin-bottom:24px}a{color:var(--red)}a:focus-visible{outline:2px solid var(--red);outline-offset:4px}</style>
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="apple-touch-icon" href="/mark-180.png" />
+    <title>Sayfa bulunamadı · Mandala</title>
+  </head>
+  <body class="landing">
+    <main>
+      <Brand />
+      <h1>Sayfa bulunamadı<span>.</span></h1>
+      <p>Bu bağlantı değişmiş veya kaldırılmış olabilir.</p>
+      <a class="public-cta" href="/">
+        Ana sayfaya dön <ArrowRight />
+      </a>
+    </main>
+  </body>
+</html>
+<style>
+  body {
+    --primary: var(--red);
+    background: var(--warm);
+    min-height: 100dvh;
+  }
+  main {
+    max-width: 660px;
+    margin: 15vh auto;
+    padding: 24px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(36px, 5vw, 52px);
+    letter-spacing: -0.05em;
+    margin: 36px 0 12px;
+  }
+  h1 span {
+    color: var(--red);
+  }
+  p {
+    margin-bottom: 24px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+</style>
