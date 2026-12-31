@@ -460,7 +460,7 @@ export function Analytics({
                       ],
                       { type: 'text/csv;charset=utf-8' },
                     ),
-                    'mandala-' + end + '.csv',
+                    'mandala-up-' + end + '.csv',
                   )
                 }}
               >

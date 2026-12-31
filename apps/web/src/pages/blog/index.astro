@@ -1,6 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, Clock3 } from 'lucide-react'
-import { origin } from '@mandala/config'
+import { brandName, origin } from '@mandala/config'
 import { Brand } from '@mandala/ui'
 import PublicHeader from '../../PublicHeader.astro'
 import { appUrl } from '../../links'
@@ -11,7 +11,7 @@ import '../../blog.css'
 
 const web = origin(import.meta.env.PUBLIC_WEB_URL, import.meta.env.PROD, 'web')
 const pageUrl = web + '/blog/'
-const title = 'Blog · Mandala — Mandala Chart, Harada Metodu ve Hedef Planlama'
+const title = 'Blog · Mandala Up — Mandala Chart, Harada Metodu ve Hedef Planlama'
 const description =
   'Mandala Chart nedir, nasıl kullanılır? Shohei Ohtani’nin hedef tablosu, Şans (Un) sistemi, Harada Metodu, Kaizen ve sürdürülebilir hedef takibi rehberleri.'
 const ogImage = web + '/og.jpg'
@@ -20,10 +20,11 @@ const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
 const [featured, ...rest] = posts
 
 const structuredData = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: brandName, url: web + '/', inLanguage: 'tr' },
   {
     '@context': 'https://schema.org',
     '@type': 'Blog',
-    name: 'Mandala Blog',
+    name: 'Mandala Up Blog',
     description,
     url: pageUrl,
     inLanguage: 'tr',
@@ -58,7 +59,7 @@ const structuredData = [
     <meta name="description" content={description} />
     <link rel="canonical" href={pageUrl} />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:site_name" content={brandName} />
     <meta property="og:locale" content="tr_TR" />
     <meta property="og:url" content={pageUrl} />
     <meta property="og:title" content={title} />
@@ -66,7 +67,7 @@ const structuredData = [
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Mandala Blog — Hedef planlama rehberleri" />
+    <meta property="og:image:alt" content="Mandala Up Blog — Hedef planlama rehberleri" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -79,7 +80,7 @@ const structuredData = [
     <PublicHeader />
     <main id="icerik" class="blog-main">
       <section class="blog-cover">
-        <span class="blog-kicker">Mandala Blog</span>
+        <span class="blog-kicker">Mandala Up Blog</span>
         <h1>
           Hedef planlama ve <em>Japon metotları.</em>
         </h1>
@@ -148,7 +149,7 @@ const structuredData = [
         <div>
           <h2>Okuduklarını kendi panonda dene.</h2>
           <p>
-            Hesap açmadan örnek panoyu inceleyebilir veya tek bir hedef ve tek bir eylemle kendi Mandala
+            Hesap açmadan örnek panoyu inceleyebilir veya tek bir hedef ve tek bir eylemle kendi Mandala Up
             panonu kurabilirsin.
           </p>
         </div>
@@ -173,7 +174,7 @@ const structuredData = [
       <a href="/blog/">Blog</a>
       {support && <a href={'mailto:' + support}>İletişim</a>}
       <div class="blog-footer-meta">
-        <span>© {new Date().getFullYear()} {operator || 'Mandala'}</span>
+        <span>© {new Date().getFullYear()} {operator || brandName}</span>
         <a href="/gizlilik/">Gizlilik</a>
         <a href="/kullanim/">Kullanıcı sözleşmesi</a>
       </div>

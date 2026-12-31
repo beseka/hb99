@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { accountPaths, dashboardPaths, origin, setupPath } from '@mandala/config'
+import { brandName, accountPaths, dashboardPaths, origin, setupPath } from '@mandala/config'
 import { Visits } from '@mandala/ui/Visits'
 import { measure } from './lib/visits'
 import { AuthProvider } from './auth/AuthContext'
@@ -34,7 +34,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     if (!this.state.failed) return this.props.children
     return (
       <main className="app not-found" data-theme={initialTheme()} role="alert">
-        <img src="/mark.svg" alt="Mandala" height={48} width={48} />
+        <img src="/mark.svg" alt={brandName} height={48} width={48} />
         <h1>Bir sorun oluştu</h1>
         <p>Sayfa beklenmedik bir hatayla karşılaştı. Yenileyerek kaldığın yerden devam edebilirsin.</p>
         <button className="primary" onClick={() => location.reload()}>
@@ -61,11 +61,11 @@ const admin = path === '/admin'
 const adminLogin = route === '/giris' && new URLSearchParams(location.search).get('yonetim') === '1'
 const isDashboard = [...dashboardPaths, setupPath].some((p) => p === path)
 const theme = initialTheme()
-if (!admin && !route && !isDashboard) document.title = 'Sayfa bulunamadı · Mandala'
+if (!admin && !route && !isDashboard) document.title = 'Sayfa bulunamadı · ' + brandName
 
 const fallback = (
   <div className="app session-start" data-theme={theme} role="status">
-    <img src="/mark.svg" alt="Mandala" width={44} height={44} />
+    <img src="/mark.svg" alt={brandName} width={44} height={44} />
     Yükleniyor…
   </div>
 )
@@ -82,11 +82,11 @@ createRoot(document.getElementById('root')!).render(
           <App />
         ) : (
           <main className="app not-found" data-theme={theme}>
-            <img src="/mark.svg" alt="Mandala" height={48} width={48} />
+            <img src="/mark.svg" alt={brandName} height={48} width={48} />
             <h1>404 · Sayfa bulunamadı</h1>
             <p>Bu bağlantı değişmiş olabilir.</p>
             <a className="primary" href="/">
-              Mandala’ya dön
+              Mandala Up’a dön
             </a>
           </main>
         )}

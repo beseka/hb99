@@ -11,7 +11,7 @@ import '@mandala/ui/base.css'
 import '@mandala/ui/brand.css'
 import '../landing.css'
 
-import { origin } from '@mandala/config'
+import { brandName, origin } from '@mandala/config'
 const web = origin(import.meta.env.PUBLIC_WEB_URL, import.meta.env.PROD, 'web')
 const signup = appUrl + '/kurulum'
 const freeStart = signup + '?basla=1'
@@ -19,21 +19,22 @@ const login = appUrl + '/giris'
 const operator = import.meta.env.PUBLIC_OPERATOR_NAME?.trim()
 const support = import.meta.env.PUBLIC_SUPPORT_EMAIL?.trim()
 const questions = [
-  ['Mandala ücretsiz mi?', 'Evet. Bir aktif pano, günlük liste, takvim, ilerleme analizleri ve altı temanın tamamı ücretsiz.'],
+  ['Mandala Up ücretsiz mi?', 'Evet. Bir aktif pano, günlük liste, takvim, ilerleme analizleri ve altı temanın tamamı ücretsiz.'],
   ['Hesap açmadan deneyebilir miyim?', 'Evet. Önce örnek panoyu dene ya da kendi planını oluştur. Hesabını panonu kaydederken açabilirsin.'],
   ['Başlamak için tüm panoyu doldurmalı mıyım?', 'Hayır. Bir alt hedef ve bir eylem yeterli. Kalan kareleri zamanla doldurabilirsin.'],
   ['Bir günü kaçırırsam ne olur?', 'Önceki ilerlemen korunur. Bir adımı işaretlemeyi unuttuysan Bugün ekranında o tarihi seçip kaydını ekleyebilirsin.'],
 ]
 const description =
-  'Mandala ile büyük hedefini 8 alt hedefe ve 64 küçük adıma böl. Kendi panonu oluştur, günlük eylemlerini takip et ve ilerlemeni gör.'
-const ogTitle = 'Mandala — Büyük hedefler, küçük adımlar'
+  'Mandala Up ile ücretsiz bir Mandala Chart oluştur. Hedefini 8 alt hedefe ve 64 adıma böl, günlük eylemlerini takip et ve ilerlemeni gör.'
+const ogTitle = brandName + ' — Mandala Chart Oluştur ve Hedeflerini Takip Et'
 const ogDescription = 'Tek bir hedefle başla, günlük eylemlerini planla ve ilerlemeni izle.'
 const ogImage = web + '/og.jpg'
 const structuredData = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: brandName, url: web + '/', inLanguage: 'tr' },
   {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: 'Mandala',
+    name: brandName,
     description,
     url: web + '/',
     image: ogImage,
@@ -64,7 +65,7 @@ const structuredData = [
     <meta name="description" content={description} />
     <link rel="canonical" href={web + '/'} />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:site_name" content={brandName} />
     <meta property="og:locale" content="tr_TR" />
     <meta property="og:url" content={web + '/'} />
     <meta property="og:title" content={ogTitle} />
@@ -93,7 +94,7 @@ const structuredData = [
               <em>küçük adımlar.</em>
             </h1>
             <p>
-              Mandala ile hedefini günlük adımlara böl. Bugün ne yapacağını ve ne kadar yol aldığını tek bakışta gör.
+              Mandala Chart ile hedefini günlük adımlara böl. Bugün ne yapacağını ve ne kadar yol aldığını tek bakışta gör.
             </p>
             <div class="pitch-buttons">
               <a href={freeStart} class="public-cta">
@@ -111,13 +112,13 @@ const structuredData = [
           <div class="story">
             <img loading="lazy" src={torii} alt="" />
             <div>
-              <div class="kicker">Neden Mandala?</div>
+              <div class="kicker">Neden Mandala Up?</div>
               <h2 id="benefits-title">
                 Yeni bir sen, <br />
                 <em>küçük bir adımla başlar.</em>
               </h2>
               <p>Bu yıl 12 kitap bitirmek istiyorsun. Peki bu akşam ne yapacaksın?</p>
-              <p>Mandala’da haftada üç akşam için “20 sayfa oku” adımını planla. Bu tempoyla dört haftada <strong>240 sayfa</strong> okursun.</p>
+              <p>Mandala Up’ta haftada üç akşam için “20 sayfa oku” adımını planla. Bu tempoyla dört haftada <strong>240 sayfa</strong> okursun.</p>
               <a class="public-cta" href={signup}>
                 İlk adımını at <ArrowRight />
               </a>
@@ -166,7 +167,7 @@ const structuredData = [
             url={import.meta.env.PUBLIC_SUPABASE_URL} apiKey={import.meta.env.PUBLIC_SUPABASE_ANON_KEY} />}
         {support && <a href={'mailto:'+support}>İletişim</a>}
         <div class="footer-meta">
-          <span>© {new Date().getFullYear()} {operator||'Mandala'}</span>
+          <span>© {new Date().getFullYear()} {operator || brandName}</span>
           <a href="/gizlilik/">Gizlilik</a>
           <a href="/kullanim/">Kullanıcı sözleşmesi</a>
         </div>

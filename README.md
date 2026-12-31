@@ -1,5 +1,7 @@
 
-# Mandala
+# Mandala Up
+
+[Mandala Up yayın ve alan adı rehberi](docs/mandala-up-yayin.md)
 
 İki bağımsız frontend aynı pnpm çalışma alanında bulunur. Tanıtım sitesi Astro ile statik HTML üretir. Örnek pano, ürün tanıtımı ve tema seçici React bileşenleridir. Hesap ekranları ve kişisel pano ayrı bir React ve Vite uygulamasıdır. Hesap ve eşitleme özellikleri için isteğe bağlı Supabase desteği vardır.
 
@@ -14,8 +16,8 @@ pnpm dev
 
 | Proje | Yerel adres | Varsayılan üretim adresi | Tek başına çalıştırma |
 | --- | --- | --- | --- |
-| `apps/web` | [Tanıtım](http://127.0.0.1:4321/) | `https://mandala.com` | `pnpm dev:web` |
-| `apps/app` | [Uygulama](http://127.0.0.1:5174/) | `https://app.mandala.com` | `pnpm dev:app` |
+| `apps/web` | [Tanıtım](http://127.0.0.1:4321/) | `https://mandalaup.com` | `pnpm dev:web` |
+| `apps/app` | [Uygulama](http://127.0.0.1:5174/) | `https://app.mandalaup.com` | `pnpm dev:app` |
 
 - `packages/ui` ortak logo bileşenini, görselleri, yazı tiplerini ve temel stilleri içerir.
 - `packages/content` pano şablonlarıyla tema listesini içerir.
@@ -27,8 +29,8 @@ Aynı repodan iki ayrı statik site kurulur. İkisi de çalışma alanı kökün
 
 | Site | Kök dizinden komut | Yayın dizini | Diğer siteye bağlantı |
 | --- | --- | --- | --- |
-| Tanıtım | `pnpm build:web` | `apps/web/dist` | `PUBLIC_APP_URL=https://app.mandala.com` |
-| Uygulama | `pnpm build:app` | `apps/app/dist` | `VITE_WEB_URL=https://mandala.com` |
+| Tanıtım | `pnpm build:web` | `apps/web/dist` | `PUBLIC_APP_URL=https://app.mandalaup.com` |
+| Uygulama | `pnpm build:app` | `apps/app/dist` | `VITE_WEB_URL=https://mandalaup.com` |
 
 `pnpm build` iki projeyi birden doğrular ve derler. Standart komutlar için pnpm yeterlidir. Turborepo çalıştırılabilen ortamlarda `pnpm build:turbo` önbellekli derleme seçeneğidir.
 

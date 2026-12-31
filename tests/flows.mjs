@@ -89,7 +89,7 @@ try {
   assert.equal(await loc('.board-list').count(), 0)
   const exportImage = p.waitForEvent('download')
   await btn('PNG indir')
-  assert.equal((await exportImage).suggestedFilename(), 'mandala-pano.png')
+  assert.equal((await exportImage).suggestedFilename(), 'mandala-up-pano.png')
   if (await loc('.tools-toggle').isVisible()) await btn('Pano araçları')
   await btn('9×9')
   await click('.goal')

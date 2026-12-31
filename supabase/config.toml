@@ -1,4 +1,4 @@
-# Mandala Supabase local development configuration
+# Mandala Up Supabase local development configuration
 project_id = "mandala"
 
 [api]
@@ -36,7 +36,7 @@ site_url = "http://127.0.0.1:5174"
 additional_redirect_urls = [
   "http://127.0.0.1:5174/**",
   "http://localhost:5174/**",
-  "https://app.mandala.com/**"
+  "https://app.mandalaup.com/**"
 ]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
@@ -61,19 +61,23 @@ otp_length = 6
 otp_expiry = 3600
 
 [auth.email.template.confirmation]
-subject = "Mandala doğrulama kodun"
+subject = "Mandala Up doğrulama kodun"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
-subject = "Mandala şifre yenileme bağlantısı"
+subject = "Mandala Up şifre yenileme bağlantısı"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Mandala e-posta değişikliği doğrulama kodu"
+subject = "Mandala Up e-posta değişikliği doğrulama kodu"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.magic_link]
-subject = "Mandala güvenlik doğrulama kodun"
+subject = "Mandala Up giriş bağlantın"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.reauthentication]
+subject = "Mandala Up güvenlik doğrulama kodun"
 content_path = "./supabase/templates/reauthentication.html"
 
 [auth.mfa.totp]
@@ -85,3 +89,7 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 skip_nonce_check = false
+
+# pg_cron supplies a private bearer secret, validated inside the handler.
+[functions.send-reminders]
+verify_jwt = false

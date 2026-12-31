@@ -1,6 +1,6 @@
 import { Confirmation } from './Confirmation'
 import { useAppVisit } from './lib/visits'
-import { dashboardPaths as paths, setupPath } from '@mandala/config'
+import { brandName, dashboardPaths as paths, setupPath } from '@mandala/config'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
@@ -172,7 +172,7 @@ export default function App() {
     }
     return (
       <div className="app session-start" data-theme={theme} role="status">
-        <img src="/mark.svg" alt="Mandala" width={44} height={44} />
+        <img src="/mark.svg" alt={brandName} width={44} height={44} />
         Oturumun açılıyor…
       </div>
     )
@@ -187,7 +187,7 @@ function LocalWorkspace() {
   function download(raw: string) {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
-    link.download = 'mandala-kurtarma.json'
+    link.download = 'mandala-up-kurtarma.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 10000)
   }
@@ -716,7 +716,7 @@ function Workspace({ localData }: { localData?: Data }) {
   }, [error, uid])
 
   useEffect(() => {
-    document.title = title + ' · Mandala'
+    document.title = title + ' · ' + brandName
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (importing) return
@@ -788,7 +788,7 @@ function Workspace({ localData }: { localData?: Data }) {
       </a>
       <header>
         <div className="mast">
-          <button className="brand" onClick={() => go(0)} aria-label="Mandala ana sayfa">
+          <button className="brand" onClick={() => go(0)} aria-label="Mandala Up ana sayfa">
             <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor">
               {Array.from({ length: 12 }, (_, i) => (
                 <ellipse
@@ -801,7 +801,7 @@ function Workspace({ localData }: { localData?: Data }) {
                 />
               ))}
             </svg>
-            Mandala
+            {brandName}
           </button>
           {!settingUp && !firstBoard && ready && (
             <nav aria-label="Ana menü">
@@ -1045,7 +1045,7 @@ function Workspace({ localData }: { localData?: Data }) {
                       {format(today)}
                     </div>
                     <h1>
-                      {guest ? 'Mandala’ya hoş geldin' : 'Merhaba, ' + profile.name.split(' ')[0]}
+                      {guest ? 'Mandala Up’a hoş geldin' : 'Merhaba, ' + profile.name.split(' ')[0]}
                       <span>.</span>
                     </h1>
                     {!firstBoard && (
@@ -1671,7 +1671,7 @@ function Workspace({ localData }: { localData?: Data }) {
       )}
       {panel?.kind === 'help' && (
         <Drawer
-          title="Mandala nasıl çalışır?"
+          title="Mandala Up nasıl çalışır?"
           close={close}
           footer={
             <button className="primary" onClick={settingUp ? close : personal ? () => go(1) : start}>

@@ -75,7 +75,7 @@ type MailPayload = {
 
 function createMailer() {
   const resendKey = Deno.env.get('RESEND_API_KEY')
-  const resendFrom = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Mandala <hatirlatma@mandala.com>'
+  const resendFrom = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Mandala Up <hatirlatma@mandalaup.com>'
 
   if (resendKey) {
     return {
@@ -106,7 +106,7 @@ function createMailer() {
   const smtpPort = Number(Deno.env.get('SMTP_PORT') ?? '465')
   const smtpUser = Deno.env.get('SMTP_USER')
   const smtpPass = Deno.env.get('SMTP_PASS')
-  const smtpFrom = Deno.env.get('SMTP_FROM') ?? (smtpUser ? `Mandala <${smtpUser}>` : '')
+  const smtpFrom = Deno.env.get('SMTP_FROM') ?? (smtpUser ? `Mandala Up <${smtpUser}>` : '')
 
   if (smtpHost && smtpUser && smtpPass && smtpFrom) {
     const transporter = nodemailer.createTransport({
@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const cronSecret = Deno.env.get('CRON_SECRET')
-  const appUrl = Deno.env.get('APP_URL') ?? 'http://127.0.0.1:5174'
+  const appUrl = Deno.env.get('APP_URL')?.trim().replace(/\/$/, '')
 
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: 'server_misconfigured' }, 500)
@@ -231,6 +231,11 @@ Deno.serve(async (req) => {
   }
 
   const mailer = createMailer()
+  // Never send an arbitrary or local destination in production mail.
+  if (mailer && appUrl !== 'https://app.mandalaup.com') {
+    return jsonResponse({ error: 'invalid_app_url' }, 500)
+  }
+
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
@@ -282,7 +287,7 @@ Deno.serve(async (req) => {
     const email = userObj?.email
     if (!email) continue
     // Never send reminder emails to unconfirmed or banned accounts
-    if (userObj?.email_confirmed_at === null) continue
+    if (!userObj?.email_confirmed_at) continue
     if (userObj?.banned_until && new Date(userObj.banned_until) > now) continue
 
     if (dailyDeliveryDate) {
@@ -292,7 +297,7 @@ Deno.serve(async (req) => {
         localDate: dailyDeliveryDate,
         mail: {
           to: email,
-          subject: 'Bugünün Mandala eylemleri seni bekliyor',
+          subject: 'Bugünkü hedeflerin seni bekliyor · Mandala Up',
           html: `<p>Merhaba ${safeName},</p><p>Bugünkü eylemlerini görmek ve işaretlemek için panona göz at.</p><p><a href="${appUrl}/bugun">Bugün sayfasını aç</a></p>`,
         },
       })
@@ -308,7 +313,7 @@ Deno.serve(async (req) => {
         localDate,
         mail: {
           to: email,
-          subject: 'Haftalık Mandala ilerleme özetin',
+          subject: 'Mandala Up haftalık ilerleme özetin',
           html: `<p>Merhaba ${safeName},</p><p>Bu haftaki ilerlemeni analiz ekranında inceleyebilir, gelecek haftanı planlayabilirsin.</p><p><a href="${appUrl}/analizler">Analizleri aç</a></p>`,
         },
       })

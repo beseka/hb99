@@ -1,3 +1,7 @@
+export const brandName = 'Mandala Up'
+export const domain = 'mandalaup.com'
+export const productionOrigins = { web: 'https://' + domain, app: 'https://app.' + domain } as const
+
 export const dashboardPaths = ['/', '/pano', '/bugun', '/analizler'] as const
 export const setupPath = '/kurulum'
 export const accountPaths = [
@@ -14,7 +18,7 @@ export const accountPaths = [
 
 export function origin(value: string | undefined, production: boolean, site: 'web' | 'app') {
   const defaults = production
-    ? { web: 'https://mandala.com', app: 'https://app.mandala.com' }
+    ? productionOrigins
     : { web: 'http://127.0.0.1:4321', app: 'http://127.0.0.1:5174' }
   const local = site === 'web' ? 'http://127.0.0.1:4321' : 'http://127.0.0.1:5174'
   // A developer's .env.local must not override the published domain.

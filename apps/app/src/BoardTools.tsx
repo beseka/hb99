@@ -1,3 +1,4 @@
+import { brandName } from '@mandala/config'
 import { downloadBlob } from './download'
 import { cells, actionRatio, branchRatio, boardRatio, percent, shortDate, type Board } from './model'
 
@@ -12,7 +13,7 @@ export function exportBoard(board: Board) {
   c.fillRect(0, 0, 2100, 2300)
   c.fillStyle = color('primary')
   c.font = 'bold 34px sans-serif'
-  c.fillText('Mandala', 65, 72)
+  c.fillText(brandName, 65, 72)
   c.fillStyle = color('ink')
   c.font = '64px Georgia'
   c.fillText(board.name, 65, 158, 1960)
@@ -57,5 +58,5 @@ export function exportBoard(board: Board) {
       if (name) c.fillText(percent(ratio), x + 103, y + 184)
     }),
   )
-  canvas.toBlob((blob) => downloadBlob(blob, 'mandala-pano.png'))
+  canvas.toBlob((blob) => downloadBlob(blob, 'mandala-up-pano.png'))
 }

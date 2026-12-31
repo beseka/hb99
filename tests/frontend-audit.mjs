@@ -8,8 +8,8 @@ const root = process.env.QA_FRONTEND_OUT || 'test-results/frontend-qa'
 const channel = process.env.QA_BROWSER || 'chrome'
 const out = root + '/' + channel + (process.argv.includes('extra') ? '-extra' : '')
 await mkdir(out, { recursive: true })
-const web = 'https://mandala.com',
-  app = 'https://app.mandala.com',
+const web = 'https://mandalaup.com',
+  app = 'https://app.mandalaup.com',
   guest = 'https://guest.example.test'
 const api = 'http://127.0.0.1:59998'
 const { build } = createRequire(new URL('../apps/app/package.json', import.meta.url))('vite')

@@ -1,7 +1,7 @@
 import { Confirmation } from './Confirmation'
 import { useAppVisit } from './lib/visits'
 import { Brand } from '@mandala/ui'
-import { origin, setupPath, type accountPaths } from '@mandala/config'
+import { brandName, origin, setupPath, type accountPaths } from '@mandala/config'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -208,7 +208,7 @@ export function Account({ route }: { route: Route }) {
     meta.content = accountTheme === 'mono' ? '#000000' : accountTheme === 'night' ? '#10151c' : '#fffefa'
   }, [accountTheme])
 
-  document.title = title + ' · Mandala'
+  document.title = title + ' · ' + brandName
 
   async function submit(e: FormEvent) {
     e.preventDefault()

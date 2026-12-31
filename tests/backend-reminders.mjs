@@ -16,11 +16,17 @@ const setting = {
   weekly_summary: false,
   profiles: { display_name: 'Test User', timezone: 'UTC' },
 }
-function worker(row = setting, { rejectInsert = false, mailFails = false } = {}) {
+function worker(row = setting, { rejectInsert = false, mailFails = false, env = {}, confirmed = true } = {}) {
   const deliveries = new Set(),
     sent = []
   const admin = {
-    auth: { admin: { getUserById: async () => ({ data: { user: { email: 'example@example.com' } } }) } },
+    auth: {
+      admin: {
+        getUserById: async () => ({
+          data: { user: { email: 'example@example.com', email_confirmed_at: confirmed ? '2023-01-01' : undefined } },
+        }),
+      },
+    },
     from(table) {
       if (table === 'reminder_settings') return { select: () => ({ or: async () => ({ data: [row] }) }) }
       assert.equal(table, 'reminder_deliveries')
@@ -61,7 +67,13 @@ function worker(row = setting, { rejectInsert = false, mailFails = false } = {})
     },
   }
   let handle, instant
-  const testEnv = { SUPABASE_URL: 'local', SUPABASE_SERVICE_ROLE_KEY: 'local-only', RESEND_API_KEY: 'fake' }
+  const testEnv = {
+    SUPABASE_URL: 'local',
+    SUPABASE_SERVICE_ROLE_KEY: 'local-only',
+    RESEND_API_KEY: 'fake',
+    APP_URL: 'https://app.mandalaup.com',
+    ...env,
+  }
   runInNewContext(js, {
     exports: {},
     Intl,
@@ -116,6 +128,11 @@ test('Local time, weekly summary and serial duplicate', async () => {
   await w.run('2024-01-07T16:00Z')
   await w.run('2024-01-07T16:02Z')
   assert.equal(w.sent.length, 2)
+  for (const message of w.sent) {
+    assert.match(message.subject, /Mandala Up/)
+    assert.equal(message.from, 'Mandala Up <hatirlatma@mandalaup.com>')
+    assert.match(message.html, /href="https:\/\/app\.mandalaup\.com\/(bugun|analizler)"/)
+  }
   assert.equal(w.deliveries.size, 2)
 })
 test('Daily at 09:07 dispatched on next cron tick', async () => {
@@ -145,4 +162,21 @@ test('Failed provider leaves no delivery record', async () => {
   const result = await w.run('2024-01-02T09:00Z')
   assert.equal(result.errors.length, 1)
   assert.equal(w.deliveries.size, 0)
+})
+
+test('No mail or reservation for an invalid Mandala Up destination', async () => {
+  for (const APP_URL of [undefined, 'http://127.0.0.1:5174', 'https://app.mandalaup.com.invalid']) {
+    const w = worker(setting, { env: { APP_URL } })
+    assert.equal((await w.run('2024-01-02T09:00Z')).error, 'invalid_app_url')
+    assert.equal(w.sent.length, 0)
+    assert.equal(w.deliveries.size, 0)
+  }
+})
+test('Reject incorrect cron bearer and skip missing email confirmation', async () => {
+  const w = worker(setting, { env: { CRON_SECRET: 'other' } })
+  assert.equal((await w.run('2024-01-02T09:00Z')).error, 'unauthorized')
+  assert.equal(w.sent.length, 0)
+  const unconfirmed = worker(setting, { confirmed: false })
+  await unconfirmed.run('2024-01-02T09:00Z')
+  assert.equal(unconfirmed.sent.length, 0)
 })

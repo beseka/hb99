@@ -24,6 +24,8 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://ci.supabase.invalid
           VITE_SUPABASE_ANON_KEY: sb_publishable_ci_only
+      - run: node tests/backend-reminders.mjs
+      - run: pnpm test:analytics
       - run: pnpm test:dist
       - run: pnpm test:offline
       - run: pnpm test:onboarding

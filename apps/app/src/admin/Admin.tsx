@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, LogOut, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { origin } from '@mandala/config'
+import { brandName, origin } from '@mandala/config'
 import { Brand } from '@mandala/ui'
 import { useAuth } from '../auth/AuthContext'
 import { Dashboard } from './Dashboard'
@@ -62,7 +62,7 @@ function Gate({
 export default function Admin() {
   const { loading, user, hasBackend } = useAuth()
   useEffect(() => {
-    document.title = 'Yönetim · Mandala'
+    document.title = 'Yönetim · ' + brandName
   }, [])
   if (!hasBackend)
     return (

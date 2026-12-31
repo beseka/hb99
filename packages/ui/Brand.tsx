@@ -1,8 +1,8 @@
 export function Brand({ href = '/' }: { href?: string }) {
   return (
-    <a href={href} className="wordmark" aria-label="Mandala ana sayfa">
+    <a href={href} className="wordmark" aria-label="Mandala Up ana sayfa">
       <img src="/mark.svg" alt="" width="37" height="37" />
-      Mandala
+      Mandala Up
     </a>
   )
 }

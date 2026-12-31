@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
-const web = 'https://mandala.test'
-const app = 'https://app.mandala.test'
+const web = 'https://mandalaup.com'
+const app = 'https://app.mandalaup.com'
 const api = 'https://api.mandala.test'
 const out = fileURLToPath(new URL('../test-results/visit-build/', import.meta.url))
 const env = {
@@ -17,8 +17,8 @@ const env = {
   VITE_SUPABASE_URL: api,
   PUBLIC_SUPABASE_ANON_KEY: 'test-only',
   VITE_SUPABASE_ANON_KEY: 'sb_publishable_testonly',
-  PUBLIC_ANALYTICS_DOMAIN: 'mandala.test',
-  VITE_ANALYTICS_DOMAIN: 'mandala.test',
+  PUBLIC_ANALYTICS_DOMAIN: '',
+  VITE_ANALYTICS_DOMAIN: '',
   VITE_ANALYTICS: 'true',
 }
 for (const [name, cli] of [

@@ -131,7 +131,7 @@ export function Walk({ signup }: { signup: string }) {
             key={step}
             loading="lazy"
             src={'/screens/' + steps[step][2] + '.jpg'}
-            alt={steps[step][0] + ' · Mandala uygulama ekranı'}
+            alt={steps[step][0] + ' · Mandala Up uygulama ekranı'}
           />
         </a>
       </section>

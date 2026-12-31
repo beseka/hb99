@@ -251,6 +251,7 @@ header {
   gap: 20px;
 }
 .brand {
+  white-space: nowrap;
   font-size: 24px;
   font-weight: 690;
   letter-spacing: -0.064em;

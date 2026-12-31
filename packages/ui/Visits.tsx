@@ -27,7 +27,7 @@ function cookieScope(domain?: string) {
   // Only share across known first-party hosts or an explicitly configured parent.
   const parent =
     domain?.trim().replace(/^\./, '').toLowerCase() ||
-    (['mandala.com', 'www.mandala.com', 'app.mandala.com'].includes(host) ? 'mandala.com' : '')
+    (['mandalaup.com', 'www.mandalaup.com', 'app.mandalaup.com'].includes(host) ? 'mandalaup.com' : '')
   if (!parent || (host !== parent && !host.endsWith('.' + parent))) return ''
   return '; Domain=' + parent
 }

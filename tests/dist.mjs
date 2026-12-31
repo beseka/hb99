@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
-const web = new URL(process.env.VITE_WEB_URL || 'https://mandala.com').origin
-const app = new URL(process.env.PUBLIC_APP_URL || 'https://app.mandala.com').origin
+const web = new URL(process.env.VITE_WEB_URL || 'https://mandalaup.com').origin
+const app = new URL(process.env.PUBLIC_APP_URL || 'https://app.mandalaup.com').origin
 assert.notEqual(web, app)
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
@@ -34,8 +34,23 @@ try {
   })
   const html = await readFile('apps/web/dist/index.html', 'utf8')
   assert.match(html, /Büyük hedefler/)
-  assert.match(html, /Neden Mandala/)
+  assert.match(html, /Neden Mandala Up/)
   assert.ok(!html.includes('mandala-v2'))
+  assert.ok(html.includes('<title>Mandala Up — Mandala Chart'))
+  assert.ok(html.includes('rel="canonical" href="' + web + '/"'))
+  assert.ok((await readFile('apps/web/dist/robots.txt', 'utf8')).includes(web + '/sitemap.xml'))
+  const sitemap = await readFile('apps/web/dist/sitemap.xml', 'utf8')
+  assert.ok(sitemap.includes('<loc>' + web + '/</loc>'))
+  for (const [, url] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    const target = new URL(url)
+    assert.equal(target.origin, web)
+    const content = await readFile('apps/web/dist' + target.pathname + 'index.html', 'utf8')
+    assert.ok(content.includes('rel="canonical" href="' + url + '"'), url)
+    assert.ok(content.includes('property="og:site_name" content="Mandala Up"'), url)
+    assert.ok(content.includes('property="og:image" content="' + web + '/og.jpg"'), url)
+  }
+  const manifest = JSON.parse(await readFile('apps/app/dist/manifest.webmanifest', 'utf8'))
+  assert.equal(manifest.short_name, 'Mandala Up')
   await page.goto(web)
   await page.getByRole('button', { name: 'Öğrenme', exact: true }).click()
   await page.locator('.sample-actions strong').filter({ hasText: 'Öğrenme' }).waitFor()

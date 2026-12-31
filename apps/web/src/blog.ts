@@ -231,7 +231,7 @@ export const posts: readonly BlogPost[] = [
     related: ['ohtani-sans-sistemi-nedir', 'mandala-chart-nedir-nasil-kullanilir'],
     cta: {
       title: 'Kendi 9×9 hedef tablonu oluştur',
-      text: 'Ohtani’nin kullandığı 1 ana hedef → 8 alt hedef → 64 eylem yapısını Mandala’da hemen dene.',
+      text: 'Ohtani’nin kullandığı 1 ana hedef → 8 alt hedef → 64 eylem yapısını Mandala Up’ta hemen dene.',
       button: 'Örnek panoyu incele',
       href: '/#ornek',
     },
@@ -395,7 +395,7 @@ export const posts: readonly BlogPost[] = [
     related: ['mandala-chart-nedir-nasil-kullanilir', 'hedef-takibinde-neden-yarida-birakiriz-ve-nasil-asabiliriz'],
     cta: {
       title: 'Harada ve Kaizen mantığını dijital panona taşı',
-      text: 'Mandala ile 9×9 panonu oluştur, günlük ve haftalık tempoyu görerek her hafta küçük iyileştirmeler yap.',
+      text: 'Mandala Up ile 9×9 panonu oluştur, günlük ve haftalık tempoyu görerek her hafta küçük iyileştirmeler yap.',
       button: 'Ücretsiz başla',
       href: '/kurulum?basla=1',
     },
@@ -468,7 +468,7 @@ export const posts: readonly BlogPost[] = [
     related: ['mandala-chart-nedir-nasil-kullanilir', 'japon-hedef-belirleme-metotlari-harada-kaizen-ikigai'],
     cta: {
       title: 'Katı listeler yerine esnek bir sistem kur',
-      text: 'Mandala’da günlük, haftalık ve esnek eylemlerini tek panoda planla; geçen süre ile ilerlemeni yan yana izle.',
+      text: 'Mandala Up’ta günlük, haftalık ve esnek eylemlerini tek panoda planla; geçen süre ile ilerlemeni yan yana izle.',
       button: 'Ücretsiz başla',
       href: '/kurulum?basla=1',
     },

@@ -1,4 +1,4 @@
-# Mandala yönetim paneli
+# Mandala Up yönetim paneli
 
 Panel uygulama alan adında `/admin` yolundadır. Yerel geliştirme adresi [127.0.0.1:5174/admin](http://127.0.0.1:5174/admin). Supabase kapalıysa panel veri göstermez. Varsayılan yönetici hesabı yoktur.
 
@@ -13,14 +13,14 @@ Panel uygulama alan adında `/admin` yolundadır. Yerel geliştirme adresi [127.
 | --- | --- | --- |
 | `PUBLIC_SUPABASE_URL` | `VITE_SUPABASE_URL` | Aynı Supabase proje adresi |
 | `PUBLIC_SUPABASE_ANON_KEY` | `VITE_SUPABASE_ANON_KEY` | Aynı herkese açık anahtar |
-| `PUBLIC_ANALYTICS_DOMAIN` | `VITE_ANALYTICS_DOMAIN` | `mandala.com` |
+| `PUBLIC_ANALYTICS_DOMAIN` | `VITE_ANALYTICS_DOMAIN` | `mandalaup.com` |
 | — | `VITE_ANALYTICS` | `true` |
 
 Paylaşılan çerez için yalnızca sizin yönettiğiniz güvenilir ortak üst alanı kullanın. Yerelde iki sitede de 127.0.0.1 kullanıp alan değişkenlerini boş bırakın. Farklı ana alanlar arasındaki ziyaretler eşleştirilemez. Tanıtım anahtarları eksikse tanıtım takibi, uygulama bayrağı kapalıysa uygulama takibi ve kayıt eşleştirmesi çalışmaz. Hesap ve ürün istatistikleri bunlardan bağımsızdır.
 
 ## Trafik kontrolü
 
-Varsayılan `mandala.com`, `www.mandala.com` ve `app.mandala.com` adreslerinde ortak alan otomatik seçilir. Farklı bir alan adında iki projede de yukarıdaki alan ayarlarını yapın. Yerel `.env.local` dosyaları Git'e girmez. Yayın ortamında gerekli değişkenleri iki derleme projesine de ekleyin.
+Varsayılan `mandalaup.com`, `www.mandalaup.com` ve `app.mandalaup.com` adreslerinde ortak alan otomatik seçilir. Farklı bir alan adında iki projede de yukarıdaki alan ayarlarını yapın. Yerel `.env.local` dosyaları Git'e girmez. Yayın ortamında gerekli değişkenleri iki derleme projesine de ekleyin.
 
 1. [Tanıtım sayfasını](http://127.0.0.1:4321/) açıp **Analiz tercihi → İzin ver** seçin. Aynı tarayıcıda site bağlantısıyla uygulamaya geçin.
 2. [Yönetim panelinde](http://127.0.0.1:5174/admin) **Trafik** bölümünü yenileyin. **Görüntüleme** altında tanıtım ve uygulama sayıları ayrıdır. **Tekil ziyaretçi** yalnızca tanıtım sayfasını gören tarayıcıları sayar.

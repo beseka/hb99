@@ -1,6 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Plus } from 'lucide-react'
-import { origin } from '@mandala/config'
+import { brandName, origin } from '@mandala/config'
 import { Brand } from '@mandala/ui'
 import PublicHeader from '../../PublicHeader.astro'
 import { appUrl } from '../../links'
@@ -39,10 +39,10 @@ const structuredData: Record<string, unknown>[] = [
     inLanguage: 'tr',
     keywords: post.keywords.join(', '),
     articleSection: post.category,
-    author: { '@type': 'Organization', name: operator || 'Mandala', url: web + '/' },
+    author: { '@type': 'Organization', name: operator || brandName, url: web + '/' },
     publisher: {
       '@type': 'Organization',
-      name: operator || 'Mandala',
+      name: operator || brandName,
       url: web + '/',
       logo: { '@type': 'ImageObject', url: web + '/mark-180.png' },
     },
@@ -81,10 +81,10 @@ if (post.faq.length) {
     <meta name="keywords" content={post.keywords.join(', ')} />
     <link rel="canonical" href={pageUrl} />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Mandala" />
+    <meta property="og:site_name" content={brandName} />
     <meta property="og:locale" content="tr_TR" />
     <meta property="og:url" content={pageUrl} />
-    <meta property="og:title" content={post.metaTitle + ' · Mandala'} />
+    <meta property="og:title" content={post.metaTitle + ' · ' + brandName} />
     <meta property="og:description" content={post.description} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
@@ -95,11 +95,11 @@ if (post.faq.length) {
     <meta property="article:section" content={post.category} />
     {post.keywords.map((tag) => <meta property="article:tag" content={tag} />)}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={post.metaTitle + ' · Mandala'} />
+    <meta name="twitter:title" content={post.metaTitle + ' · Mandala Up'} />
     <meta name="twitter:description" content={post.description} />
     <meta name="twitter:image" content={ogImage} />
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-    <title>{post.metaTitle} · Mandala Blog</title>
+    <title>{post.metaTitle} · Mandala Up Blog</title>
   </head>
   <body class="landing blog-page">
     <a class="skip-link" href="#icerik">İçeriğe geç</a>
@@ -279,7 +279,7 @@ if (post.faq.length) {
       <a href="/blog/">Blog</a>
       {support && <a href={'mailto:' + support}>İletişim</a>}
       <div class="blog-footer-meta">
-        <span>© {new Date().getFullYear()} {operator || 'Mandala'}</span>
+        <span>© {new Date().getFullYear()} {operator || brandName}</span>
         <a href="/gizlilik/">Gizlilik</a>
         <a href="/kullanim/">Kullanıcı sözleşmesi</a>
       </div>
