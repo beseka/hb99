@@ -784,13 +784,25 @@ function Workspace() {
           key={settingUp ? (sample ? 'template' : 'setup') : page}
         >
           {ready && pendingDraft && !settingUp && (
-            <div className="panel review">
-              <h2>Bekleyen plan · {pendingDraft.name}</h2>
-              <p>Mevcut panon korunuyor. Yeni planını inceleyebilirsin.</p>
-              <button className="secondary" onClick={startReview}>
-                Planı incele
-              </button>
-              {ask === 'pending' ? (
+            <section className="panel pending-plan" aria-label="Bekleyen plan">
+              <div className="pending-plan-head">
+                <div>
+                  <span className="eyebrow">Taslak hazır</span>
+                  <h2>Bekleyen plan · {pendingDraft.name}</h2>
+                  <p>Mevcut panon korunuyor. Yeni planını inceleyebilir veya silebilirsin.</p>
+                </div>
+                <div className="pending-plan-actions">
+                  <button className="primary" onClick={startReview}>
+                    Planı incele <ArrowRight />
+                  </button>
+                  {ask !== 'pending' && (
+                    <button className="secondary" onClick={() => confirm('pending')}>
+                      Mevcut panomla devam et
+                    </button>
+                  )}
+                </div>
+              </div>
+              {ask === 'pending' && (
                 <Confirmation
                   title="Bekleyen plan silinsin mi?"
                   description="Mevcut panon ve ilerlemen korunacak. Bekleyen planı daha sonra geri alamazsın."
@@ -802,12 +814,8 @@ function Workspace() {
                     confirm(null)
                   }}
                 />
-              ) : (
-                <button className="text" onClick={() => confirm('pending')}>
-                  Mevcut panomla devam et
-                </button>
               )}
-            </div>
+            </section>
           )}
           {!ready ? (
             <section className="hero">

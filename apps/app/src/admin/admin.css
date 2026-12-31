@@ -37,54 +37,34 @@
   cursor: pointer;
   font-weight: 530;
 }
-.adm-gate {
+.adm-gate-kicker {
+  display: block;
+  margin-bottom: 10px;
+}
+.adm-gate-actions {
   display: grid;
-  place-items: center;
-  padding: 24px;
-  background: radial-gradient(ellipse at 50% 0, #f6e6d8, transparent 70%), #faf7f0;
+  gap: 12px;
+  margin-top: 28px;
 }
-.adm-gate section {
-  background: white;
-  border: 1px solid var(--edge);
-  padding: clamp(24px, 5vw, 44px);
-  border-radius: 22px;
-  box-shadow: 0 16px 70px #3e31130a;
-  width: min(438px, 100%);
-  min-width: 0;
-}
-.adm-gate section {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  align-items: stretch;
-  text-align: center;
-}
-.adm-badge {
-  margin: 16px auto 0;
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 13px;
-  color: #347055;
-  font-weight: 550;
-}
-.adm-gate :is(a, button).adm-action {
-  display: flex;
+.adm-gate-actions .public-cta,
+.adm-gate-actions .secondary {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  font-weight: 590;
-  background: var(--primary);
-  color: white;
+  gap: 8px;
+  width: 100%;
   min-height: 46px;
   border-radius: 9px;
 }
-.adm-gate :is(button, a).adm-action:hover {
-  background: #a52817;
-  color: white;
+.adm-gate-actions .secondary {
+  color: var(--ink);
+  font-weight: 560;
 }
-.adm-gate [role='alert'] {
-  color: var(--primary);
+.adm-gate-actions .secondary:hover {
+  color: var(--ink);
+}
+.adm-gate .mail-glyph {
+  margin-bottom: 20px;
 }
 .adm-wrap {
   width: min(1210px, 92%);
